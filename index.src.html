@@ -326,7 +326,7 @@ const set = new Set(mine);
 slots = slots.map(id => (id != null && set.has(id) ? id : null));
 const placed = new Set(slots.filter(x => x != null));
 const fresh = mine.filter(id => !placed.has(id));
-if (!placed.size && fresh.length > 3){ slots = layout('run', mine); saveRack(); return; }
+if (!placed.size && fresh.length > 3){ slots = layout('per', mine); saveRack(); return; }
 for (const id of fresh){
 let i = -1;
 if (pendingSlot != null && slots[pendingSlot] == null) i = pendingSlot;
@@ -657,9 +657,8 @@ btns.push(h('button', {disabled: !pairs2.length, onclick: () => layDown(pairs2)}
 btns.push(h('button', {class:'pri', disabled: ids.length !== 1, onclick: () => discard(ids[0])}, 'Taş at'));
 }
 const sortBtns = spectator ? [] : [
-h('button', {class:'ghost sm', onclick: () => arrange('run')}, 'Seri diz'),
+h('button', {class:'ghost sm', onclick: () => arrange('per')}, 'Seri diz'),
 h('button', {class:'ghost sm', onclick: () => arrange('pair')}, 'Çift diz'),
-h('button', {class:'ghost sm', onclick: () => arrange('per')}, 'Per öner'),
 sel.size ? h('button', {class:'ghost sm', onclick: () => { sel.clear(); render(); }}, 'Seçimi bırak') : null];
 app.replaceChildren(
 topBar(),
@@ -746,6 +745,7 @@ h('li', null, 'Puan: bitiren −101, açamayan +202, açanlar elindeki taşları
 h('li', null, 'Son taş olarak okey atarak biten olursa diğerlerinin el puanı ×2 yazılır.'),
 h('li', null, 'Masadaki bir pere işlenebilecek (işlek) taşı atan +101 ceza alır.'),
 h('li', null, 'Okey atan +101 ceza alır (son taş olarak okey atıp bitirmek hariç).'),
+h('li', null, 'Biri soldan aldığı taşla elini açarsa, o taşı atan oyuncuya ceza yazılır: seriden açılırsa taşın sayısı ×10, çiftten açılırsa ×20.'),
 h('li', null, 'Göstergenin eşi (gösterge ile aynı taş) çiftten açarken herhangi bir taşla çift sayılır.'),
 h('li', null, 'Her hamle için 45 saniye süre var; süre dolarsa hamle otomatik yapılır (desteden çekip bir taş atılır).'),
 h('li', null, 'Parti 7 el sürer; en düşük toplam puan kazanır.')),

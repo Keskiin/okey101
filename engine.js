@@ -331,6 +331,11 @@ st.opened[me] = a.pairs ? 'p' : 's';
 st.openPts[me] = a.pairs ? vs.length : vs.reduce((x, v) => x + v.pts, 0);
 st.turnMelded = true;
 addLog(st, `${nm(st, me)} elini açtı (${a.pairs ? vs.length + ' çift' : st.openPts[me] + ' puan'}).`);
+if (st.taken != null && all.includes(st.taken)) {
+const p = tileValue(st.taken, st) * (a.pairs ? 20 : 10);
+st.pen[left] += p;
+addLog(st, `${nm(st, me)}, ${nm(st, left)} adlı oyuncunun attığı taşla açtı → ${nm(st, left)} +${p} ceza.`);
+}
 return done();
 }
 case 'meld': {
