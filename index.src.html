@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>101 Okey — Online</title>
+<style>
+:root{
+--felt:#0f5b3f; --felt2:#0b4a33; --wood:#7a4a26; --wood2:#5e3519;
+--cream:#fbf6e9; --ink:#1d1d1d; --muted:#9fc7b4; --gold:#f2c14e;
+--c0:#d0312d; --c1:#d99a00; --c2:#1f5fbf; --c3:#1d1d1d;
+--tw:min(40px, calc((100vw - 28px) / 11.4)); --th:calc(var(--tw) * 1.4);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:radial-gradient(ellipse at 50% 30%,#147150 0%,var(--felt) 45%,var(--felt2) 100%);color:#f3f7f4;
+font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+button{font:inherit;border:0;border-radius:10px;padding:9px 13px;background:#f3f7f4;color:#113;font-weight:600;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--gold);color:#3a2600}
+button.ghost{background:rgba(255,255,255,.12);color:#f3f7f4}
+button.sm{padding:6px 9px;font-size:13px;border-radius:8px}
+input{font:inherit;padding:9px 11px;border-radius:10px;border:0;background:#fff;color:#111;min-width:0}
+.wrap{max-width:760px;margin:0 auto;padding:10px}
+.hidden{display:none!important}
+h1{font-size:30px;margin:14px 0 2px;letter-spacing:.5px}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:rgba(0,0,0,.22);border-radius:14px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.note{color:var(--muted);font-size:13px}
+.tlist .item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.tile{width:var(--tw);height:var(--th);background:linear-gradient(#fffdf6,var(--cream));border-radius:6px;
+box-shadow:0 2px 0 #c9bfa5,0 3px 4px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+padding-top:calc(var(--th)*.1);font-weight:800;font-size:calc(var(--tw)*.55);position:relative;user-select:none;flex:none;cursor:pointer;transition:transform .12s}
+.tile .dot{width:calc(var(--tw)*.2);height:calc(var(--tw)*.2);border-radius:50%;margin-top:calc(var(--th)*.08);background:currentColor;opacity:.85}
+.tile.c0{color:var(--c0)}.tile.c1{color:var(--c1)}.tile.c2{color:var(--c2)}.tile.c3{color:var(--c3)}
+.tile.fake{color:#2e7d32;font-size:calc(var(--tw)*.6)}
+.tile.wild::after{content:"★";position:absolute;top:1px;right:2px;font-size:calc(var(--tw)*.28);color:#e09b00}
+.tile.twin::after{content:"G";position:absolute;top:1px;right:3px;font-size:calc(var(--tw)*.26);color:#2e7d32;font-weight:900}
+.tile.sel{transform:translateY(-9px);box-shadow:0 0 0 2px var(--gold),0 6px 8px rgba(0,0,0,.4)}
+.tile.small{--tw:26px;--th:36px;font-size:15px;border-radius:4px;box-shadow:0 1px 0 #c9bfa5,0 2px 3px rgba(0,0,0,.3)}
+.tile.small .dot{display:none}
+.tile.back{background:linear-gradient(#e7d9b6,#cdb98d)}
+.slot{width:var(--tw);height:var(--th);border-radius:6px;border:2px dashed rgba(255,255,255,.25);flex:none}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.top .code{font-weight:800;letter-spacing:1px}
+.opps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.opp{background:rgba(0,0,0,.25);border-radius:12px;padding:7px 36px 7px 8px;min-height:72px;position:relative;border:2px solid transparent}
+.opp.turn{border-color:var(--gold)}
+.opp .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.opp .meta{font-size:12px;color:var(--muted)}
+.opp .disc{position:absolute;right:6px;bottom:6px}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:20px;background:rgba(255,255,255,.15);margin-left:3px;vertical-align:1px}
+.badge.ok{background:#2f9e60}
+.center{display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0}
+.pile{position:relative;cursor:pointer;width:var(--tw);margin:0 auto}
+.pile .cnt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#5a4320;font-weight:800;font-size:16px}
+.pile.can{outline:3px solid var(--gold);border-radius:8px}
+.lbl{font-size:11px;color:var(--muted);text-align:center;margin-top:3px}
+.melds{background:rgba(0,0,0,.16);border-radius:12px;padding:6px;min-height:46px;max-height:30vh;overflow:auto}
+.melds .grp{margin:3px 0}
+.melds .who{font-size:11px;color:var(--muted);margin:2px 2px}
+.meld{display:inline-flex;gap:2px;padding:3px;border-radius:7px;margin:2px;background:rgba(255,255,255,.06);vertical-align:top}
+.meld.can{outline:2px dashed var(--gold);cursor:pointer}
+.staging{background:rgba(242,193,78,.12);border:1px dashed var(--gold);border-radius:12px;padding:6px;margin-top:6px}
+.disrow{display:flex;justify-content:space-between;align-items:flex-end;margin:8px 2px 4px}
+.disrow .mid{flex:1;text-align:center;font-size:13px;color:var(--gold);padding:0 6px;font-weight:600}
+.dslot{display:flex;flex-direction:column;align-items:center;min-width:44px}
+.dslot.can .tile{outline:3px solid var(--gold)}
+.rack{background:linear-gradient(var(--wood),var(--wood2));border-radius:10px;padding:12px 6px 6px;display:flex;flex-wrap:wrap;gap:3px;
+justify-content:center;min-height:calc(var(--th) + 18px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center}
+.log{font-size:12px;color:var(--muted);margin-top:8px;min-height:32px}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seat{background:rgba(0,0,0,.22);border-radius:12px;padding:10px;min-height:74px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1b1b1b;color:#fff;padding:10px 14px;border-radius:10px;
+max-width:90vw;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:40;padding:12px}
+.modal .box{background:#123c2c;border-radius:16px;padding:14px;max-width:560px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.res{width:100%;border-collapse:collapse;font-size:14px}
+.res td,.res th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left}
+.mini{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0 6px}
+.rules li{margin:5px 0}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>//__MODE__
+</script>
+<script>
+//__ENGINE__
+</script>
+<script>
+(function(){
+'use strict';
+const E = window.Okey;
+const app = document.getElementById('app');
+const MODE = window.OKEY_MODE || 'auto';
+const COLORS = E.COLORS;
+function h(tag, attrs, ...kids){
+const el = document.createElement(tag);
+if (attrs) for (const k in attrs){
+const v = attrs[k];
+if (v == null || v === false) continue;
+if (k === 'class') el.className = v;
+else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+else if (k === 'text') el.textContent = v;
+else el.setAttribute(k, v === true ? '' : v);
+}
+for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+return el;
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+function store(k, v){ try{ if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+let toastT;
+function toast(msg){
+document.querySelectorAll('.toast').forEach(t => t.remove());
+const t = h('div', {class:'toast', text: msg}); document.body.append(t);
+clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600);
+}
+const rid = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2,'0')).join('');
+function newCode(){ const A='ABCDEFGHJKLMNPRSTUVYZ'; let s=''; for(let i=0;i<4;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+let myUid = store('okey_uid') || ('u' + rid(10));
+store('okey_uid', myUid);
+let myName = store('okey_name') || '';
+let screen = 'home';
+let V = null;            // oyuncuya özel görünüm
+let backend = null;      // {kind, act, leave}
+let online = { kind: null, ready: false, reason: '' };
+let sel = new Set(), rackOrder = [], staged = [], stagedPairs = false, lastKey = '';
+function tileEl(id, opts){
+opts = opts || {};
+const f = E.face(id);
+const cls = ['tile'];
+if (opts.small) cls.push('small');
+if (f.fake) cls.push('fake'); else cls.push('c' + f.c);
+if (V && !f.fake && E.info(id, V).wild) cls.push('wild');
+if (V && E.isTwin(id, V)) cls.push('twin');
+if (opts.sel) cls.push('sel');
+const el = h('div', {class: cls.join(' '), title: f.fake ? 'Sahte okey' : COLORS[f.c] + ' ' + f.n, onclick: opts.onclick});
+if (f.fake) el.append('✿'); else { el.append(String(f.n)); el.append(h('span', {class:'dot'})); }
+return el;
+}
+function backTile(small){ return h('div', {class:'tile back' + (small ? ' small' : '')}); }
+function localBackend(){
+let raw = E.newTable('YEREL', myUid);
+raw = E.apply(raw, {uid: myUid}, {type:'sit', seat:0, name: myName || 'Sen'}).state;
+for (let i = 1; i < 4; i++) raw = E.apply(raw, {uid: myUid}, {type:'bot', seat:i}).state;
+raw = E.apply(raw, {uid: myUid}, {type:'start'}).state;
+let timer;
+const push = () => { onView(E.view(raw, myUid)); clearTimeout(timer); runBots(); };
+function runBots(){
+if (raw.status !== 'playing' || !raw.seats[raw.turn].bot) return;
+timer = setTimeout(() => { const n = E.botTurn(raw); if (n) { raw = n; push(); } }, 750);
+}
+setTimeout(push, 0);
+return {
+kind: 'local',
+act: async (a) => { const r = E.apply(raw, {uid: myUid}, a); if (!r.ok) return r; raw = r.state; push(); return {ok:true}; },
+leave: () => clearTimeout(timer),
+};
+}
+function serverBackend(code){
+const es = new EventSource('/api/events?t=' + encodeURIComponent(code) + '&u=' + encodeURIComponent(myUid));
+es.onmessage = (ev) => { try { const v = JSON.parse(ev.data); if (v.gone){ toast('Masa bulunamadı.'); goHome(); return; } onView(v); } catch(e){} };
+es.onerror = () => {  };
+return {
+kind: 'server', code,
+act: async (a) => {
+try {
+const r = await fetch('/api/act', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({t: code, u: myUid, name: myName, a})});
+return await r.json();
+} catch(e){ return {ok:false, err:'Sunucuya ulaşılamadı'}; }
+},
+leave: () => es.close(),
+};
+}
+async function serverCreate(){
+try { const r = await (await fetch('/api/create', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({u: myUid, name: myName})})).json();
+if (r.ok) return r.code; toast(r.err || 'Hata'); } catch(e){ toast('Sunucuya ulaşılamadı'); }
+return null;
+}
+let serverPoll = null, lobbyList = [];
+function serverWatchLobby(){
+const load = async () => { try { lobbyList = await (await fetch('/api/tables')).json(); if (screen === 'home') renderHome(); } catch(e){} };
+load(); clearInterval(serverPoll); serverPoll = setInterval(load, 5000);
+}
+function goHome(){
+if (backend) backend.leave();
+backend = null; V = null; screen = 'home'; staged = []; sel.clear();
+renderHome();
+}
+async function enterTable(code){
+code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+if (!code) return toast('Masa kodu yaz.');
+if (!ensureName()) return;
+if (backend) backend.leave();
+backend = serverBackend(code);
+screen = 'table'; V = null; rackOrder = []; staged = []; sel.clear();
+app.replaceChildren(h('div', {class:'card'}, 'Masaya bağlanılıyor…'));
+}
+function ensureName(){
+const inp = document.getElementById('nameInp');
+if (inp) { myName = E.cleanName(inp.value); store('okey_name', myName); }
+if (!myName || myName === 'Oyuncu') { if (inp && !inp.value.trim()) { toast('Önce adını yaz.'); inp.focus(); return false; } }
+return true;
+}
+function renderHome(){
+if (screen !== 'home') return;
+const nameInp = h('input', {id:'nameInp', placeholder:'Adın', maxlength:16, value: myName, class:'grow'});
+const codeInp = h('input', {placeholder:'Masa kodu', maxlength:6, style:'width:120px;text-transform:uppercase'});
+const onlineCard = h('div', {class:'card'});
+if (!online.ready){
+onlineCard.append(h('div', {class:'note'}, 'Çevrimiçi bağlantı kontrol ediliyor…'));
+} else if (!online.kind){
+onlineCard.append(h('b', null, 'Arkadaşlarla online oyun'),
+h('div', {class:'note'}, 'Online masalar oyun sunucusunda açılır: sunucu adresini açan herkes masa kurup katılabilir. Eller sunucuda saklanır, her oyuncuya sadece kendi taşları gönderilir; başkasının elini kimse göremez. Bu sayfada 3 bota karşı pratik yapabilirsin.'));
+} else {
+onlineCard.append(
+h('div', {class:'row'}, h('b', {class:'grow'}, 'Arkadaşlarla oyna'),
+h('button', {class:'pri', onclick: async () => {
+if (!ensureName()) return;
+const code = online.kind === 'server' ? await serverCreate() : await dbCreate();
+if (code) enterTable(code);
+}}, 'Masa kur')),
+h('div', {class:'row', style:'margin-top:8px'}, codeInp, h('button', {onclick: () => enterTable(codeInp.value)}, 'Koda katıl')),
+h('div', {class:'tlist', style:'margin-top:10px'},
+h('div', {class:'note'}, lobbyList.length ? 'Oyuncu bekleyen masalar:' : 'Şu an bekleyen masa yok — ilk masayı sen kur!'),
+lobbyList.map(t => h('div', {class:'item'},
+h('span', null, h('b', null, t.code), ' · ', t.host || '—', ' · ', t.n + '/4'),
+h('button', {class:'sm', onclick: () => enterTable(t.code)}, 'Katıl'))))
+);
+}
+app.replaceChildren(
+h('h1', null, '101 Okey'),
+h('p', {class:'sub'}, '4 kişilik, 7 ellik parti. Boş koltuklara bot oturtabilirsin.'),
+h('div', {class:'card'}, h('div', {class:'row'}, nameInp)),
+onlineCard,
+h('div', {class:'card row'}, h('div', {class:'grow'}, h('b', null, 'Tek başına'), h('div', {class:'note'}, '3 bota karşı hemen oyna')),
+h('button', {class:'ghost', onclick: () => { if (!ensureName()) return; if (backend) backend.leave(); backend = localBackend(); screen = 'table'; rackOrder = []; staged = []; sel.clear(); }}, 'Botlarla oyna')),
+h('div', {class:'row', style:'justify-content:center;margin-top:6px'}, h('button', {class:'ghost sm', onclick: showRules}, 'Kurallar'))
+);
+}
+function onView(v){
+if (screen !== 'table') return;
+const prevMine = V && V.me >= 0 && Array.isArray(V.hands[V.me]) ? V.hands[V.me] : [];
+V = v;
+const mine = V.me >= 0 && Array.isArray(V.hands[V.me]) ? V.hands[V.me] : [];
+const key = V.code + ':' + V.round;
+if (key !== lastKey){ lastKey = key; rackOrder = []; staged = []; sel.clear(); }
+rackOrder = rackOrder.filter(id => mine.includes(id));
+for (const id of mine) if (!rackOrder.includes(id)) rackOrder.push(id);
+if (!prevMine.length && mine.length) sortRack('run');
+for (const id of [...sel]) if (!mine.includes(id)) sel.delete(id);
+staged = staged.filter(s => s.ids.every(id => mine.includes(id)));
+if (V.opened && V.me >= 0 && V.opened[V.me]) staged = [];
+render();
+}
+function sortRack(mode){
+if (!V) return;
+const k = (id) => { const f = E.face(id); const wild = !f.fake && E.info(id, V).wild;
+if (wild) return 9999; if (f.fake) return mode === 'run' ? V.okC*100 + V.okN + .5 : V.okN*10 + V.okC + .5;
+return mode === 'run' ? f.c*100 + f.n : f.n*10 + f.c; };
+rackOrder.sort((a,b) => k(a) - k(b));
+}
+const myTurn = () => V && V.status === 'playing' && V.me >= 0 && V.turn === V.me;
+const seatName = (i) => (V.seats[i] && V.seats[i].name) || ('Koltuk ' + (i+1));
+async function act(a){
+if (!backend) return;
+const r = await backend.act(a);
+if (r && !r.ok && r.err) toast(r.err);
+return r;
+}
+function render(){
+if (screen !== 'table' || !V) return;
+if (V.status === 'lobby') return renderLobby();
+renderGame();
+if (V.status === 'roundEnd') renderResult();
+}
+function topBar(){
+return h('div', {class:'top'},
+h('button', {class:'ghost sm', onclick: () => { if (V && V.status === 'lobby' && V.me >= 0 && backend.kind !== 'local') act({type:'stand'}); goHome(); }}, '← Çık'),
+h('div', {class:'grow'}, backend.kind === 'local' ? h('b', null, 'Botlara karşı') : h('span', null, 'Masa ', h('span', {class:'code'}, V.code))),
+V.round ? h('span', {class:'note'}, 'El ' + V.round + '/' + V.maxRounds) : null,
+h('button', {class:'ghost sm', onclick: showScores}, 'Skor'),
+h('button', {class:'ghost sm', onclick: showRules}, '?'));
+}
+function renderLobby(){
+const seats = h('div', {class:'seats'});
+for (let i = 0; i < 4; i++){
+const s = V.seats[i];
+const box = h('div', {class:'seat'}, h('div', {class:'note'}, 'Koltuk ' + (i+1)));
+if (s){
+box.append(h('div', null, h('b', null, s.name), s.you ? h('span', {class:'badge ok'}, 'sen') : null, s.host ? h('span', {class:'badge'}, 'masa sahibi') : null, s.bot ? h('span', {class:'badge'}, 'bot') : null));
+if (V.isHost && !s.host) box.append(h('button', {class:'ghost sm', style:'margin-top:6px', onclick: () => act({type:'kick', seat:i})}, 'Çıkar'));
+} else {
+const r = h('div', {class:'row', style:'margin-top:6px'});
+r.append(h('button', {class:'sm', onclick: () => act({type:'sit', seat:i, name: myName})}, V.me >= 0 ? 'Buraya geç' : 'Otur'));
+if (V.isHost) r.append(h('button', {class:'ghost sm', onclick: () => act({type:'bot', seat:i})}, '+ Bot'));
+box.append(r);
+}
+seats.append(box);
+}
+const full = V.seats.every(Boolean);
+app.replaceChildren(
+topBar(),
+h('div', {class:'card'},
+h('div', null, 'Arkadaşlarına masa kodunu söyle: ', h('b', {style:'font-size:22px;letter-spacing:2px'}, V.code)),
+h('div', {class:'note'}, 'Arkadaşların aynı adresi açıp “Koda katıl” ile gelir.')),
+seats,
+h('div', {class:'row', style:'margin-top:12px;justify-content:center'},
+V.isHost ? h('button', {class:'pri', disabled: !full, onclick: () => act({type:'start'})}, full ? 'Oyunu başlat' : 'Başlatmak için 4 koltuk dolmalı')
+: h('div', {class:'note'}, 'Masa sahibinin oyunu başlatması bekleniyor…')),
+V.me < 0 ? h('div', {class:'note', style:'text-align:center;margin-top:8px'}, 'Oynamak için boş bir koltuğa otur.') : null
+);
+}
+function oppBox(i, label){
+const s = V.seats[i];
+const n = typeof V.hands[i] === 'number' ? V.hands[i] : V.hands[i].length;
+const d = V.discards[i];
+const box = h('div', {class:'opp' + (V.status === 'playing' && V.turn === i ? ' turn' : '')},
+h('div', {class:'note', style:'font-size:11px'}, label),
+h('div', {class:'nm'}, s ? s.name : '—', s && s.bot ? ' 🤖' : ''),
+h('div', {class:'meta'}, n + ' taş', V.opened[i] ? h('span', {class:'badge ok'}, V.opened[i] === 'p' ? V.openPts[i] + ' çift' : V.openPts[i] + '') : null),
+d.length ? h('div', {class:'disc'}, tileEl(d[d.length-1], {small:true})) : null);
+return box;
+}
+function renderGame(){
+const me = V.me >= 0 ? V.me : 0, spectator = V.me < 0;
+const L = (me + 3) % 4, T = (me + 2) % 4, R = (me + 1) % 4;
+const turn = myTurn(), phase = V.phase;
+const mine = spectator ? [] : V.hands[V.me];
+const opened = !spectator && V.opened[V.me];
+const stagedIds = new Set(staged.flatMap(s => s.ids));
+const pile = h('div', {class:'pile' + (turn && phase === 'draw' && V.pileN ? ' can' : ''), onclick: () => { if (turn && phase === 'draw') act({type:'draw'}); }},
+backTile(), h('div', {class:'cnt'}, V.pileN));
+const center = h('div', {class:'center'},
+h('div', null, tileEl(V.indicator), h('div', {class:'lbl'}, 'Gösterge')),
+h('div', null, pile, h('div', {class:'lbl'}, 'Ortadan çek')),
+h('div', null, h('div', {style:'text-align:center;font-weight:800'}, h('span', {class:'tile small c' + V.okC, style:'display:inline-flex;cursor:default'}, String(V.okN))), h('div', {class:'lbl'}, 'Okey ★')));
+const melds = h('div', {class:'melds'});
+const canAdd = turn && phase === 'play' && opened && sel.size > 0;
+if (!V.melds.length) melds.append(h('div', {class:'note', style:'padding:8px'}, 'Henüz açan yok. Açmak için 101 puanlık per ya da 5 çift gerekir.'));
+for (let o = 0; o < 4; o++){
+const list = V.melds.map((m, idx) => ({m, idx})).filter(x => x.m.o === o);
+if (!list.length) continue;
+melds.append(h('div', {class:'grp'}, h('div', {class:'who'}, seatName(o) + (o === V.me ? ' (sen)' : '')),
+list.map(({m, idx}) => h('div', {class:'meld' + (canAdd && m.k !== 'pair' ? ' can' : ''),
+onclick: () => { if (canAdd && m.k !== 'pair') act({type:'add', meld: idx, tiles: [...sel]}).then(r => { if (r && r.ok) sel.clear(); }); }},
+m.t.map(id => tileEl(id, {small:true}))))));
+}
+let staging = null;
+if (!spectator && !opened && V.status === 'playing' && (staged.length || (turn && phase === 'play'))){
+const total = staged.reduce((a, s) => a + s.v.pts, 0);
+staging = h('div', {class:'staging'},
+h('div', {class:'row'}, h('b', {class:'grow'}, stagedPairs && staged.length ? `Açılacak çiftler: ${staged.length}/${E.PAIRS_MIN}` : `Açılacak perler: ${total}/${E.OPEN_MIN}`),
+staged.length ? h('button', {class:'ghost sm', onclick: () => { staged = []; render(); }}, 'Temizle') : null),
+h('div', null, staged.length ? staged.map((s, i) => h('div', {class:'meld', onclick: () => { staged.splice(i,1); render(); }}, s.v.order.map(id => tileEl(id, {small:true}))))
+: h('div', {class:'note'}, 'Taşları seç → “Per ekle” / “Çift ekle”. “Öner” en iyi dizilimi bulur.')));
+}
+const ld = V.discards[L], md = spectator ? [] : V.discards[V.me];
+const canTake = turn && phase === 'draw' && ld.length;
+let msg = '';
+if (V.status === 'playing'){
+if (spectator) msg = 'İzliyorsun — sıra: ' + seatName(V.turn);
+else if (!turn) msg = 'Sıra: ' + seatName(V.turn);
+else if (phase === 'draw') msg = 'Sıra sende: ortadan çek ya da soldakini al';
+else if (V.taken != null && mine.includes(V.taken)) msg = 'Yerden aldığın taşı bu el kullan';
+else msg = 'İstersen per aç/işle, sonra bir taş at';
+}
+const disrow = h('div', {class:'disrow'},
+h('div', {class:'dslot' + (canTake ? ' can' : ''), onclick: () => { if (canTake) act({type:'take'}); }},
+ld.length ? tileEl(ld[ld.length-1]) : h('div', {class:'slot'}), h('div', {class:'lbl'}, 'Soldan')),
+h('div', {class:'mid'}, msg),
+h('div', {class:'dslot'}, md.length ? tileEl(md[md.length-1]) : h('div', {class:'slot'}), h('div', {class:'lbl'}, 'Attığın')));
+const rack = h('div', {class:'rack'});
+if (spectator) rack.append(h('div', {class:'note', style:'padding:10px'}, 'Bu masada koltuğun yok.'));
+for (const id of rackOrder){
+if (stagedIds.has(id)) continue;
+rack.append(tileEl(id, {sel: sel.has(id), onclick: () => { sel.has(id) ? sel.delete(id) : sel.add(id); render(); }}));
+}
+const btns = [];
+const ids = [...sel];
+if (turn && phase === 'draw'){
+btns.push(h('button', {class:'pri', disabled: !V.pileN, onclick: () => act({type:'draw'})}, 'Ortadan çek'));
+if (ld.length) btns.push(h('button', {onclick: () => act({type:'take'})}, 'Soldakini al'));
+}
+if (turn && phase === 'play'){
+if (V.taken != null && mine.includes(V.taken) && !V.turnMelded) btns.push(h('button', {class:'ghost', onclick: () => act({type:'return'})}, 'Aldığını geri koy'));
+if (!opened){
+btns.push(h('button', {disabled: ids.length < 3, onclick: () => stage(ids, false)}, 'Per ekle'));
+btns.push(h('button', {disabled: ids.length !== 2, onclick: () => stage(ids, true)}, 'Çift ekle'));
+btns.push(h('button', {class:'ghost', onclick: () => suggest(false)}, 'Per öner'));
+btns.push(h('button', {class:'ghost', onclick: () => suggest(true)}, 'Çift öner'));
+if (staged.length){
+const total = staged.reduce((a, s) => a + s.v.pts, 0);
+const ok = stagedPairs ? staged.length >= E.PAIRS_MIN : total >= E.OPEN_MIN;
+btns.push(h('button', {class:'pri', disabled: !ok, onclick: () => act({type:'open', pairs: stagedPairs, melds: staged.map(s => s.ids)}).then(r => { if (r && r.ok) { staged = []; sel.clear(); render(); } })}, 'Elini aç'));
+}
+} else {
+btns.push(h('button', {disabled: ids.length < 2, onclick: () => act({type:'meld', tiles: ids}).then(r => { if (r && r.ok) sel.clear(); })}, opened === 'p' ? 'Çift indir' : 'Per indir'));
+}
+btns.push(h('button', {class:'pri', disabled: ids.length !== 1, onclick: () => discard(ids[0])}, 'Taş at'));
+}
+const sortBtns = spectator ? [] : [
+h('button', {class:'ghost sm', onclick: () => { sortRack('run'); render(); }}, 'Seri diz'),
+h('button', {class:'ghost sm', onclick: () => { sortRack('pair'); render(); }}, 'Çift diz'),
+sel.size ? h('button', {class:'ghost sm', onclick: () => { sel.clear(); render(); }}, 'Seçimi bırak') : null];
+app.replaceChildren(
+topBar(),
+h('div', {class:'opps'}, oppBox(L, 'Solun'), oppBox(T, 'Karşın'), oppBox(R, 'Sağın')),
+center, melds, staging || '', disrow, rack,
+h('div', {class:'actions'}, btns),
+h('div', {class:'actions'}, sortBtns),
+h('div', {class:'log'}, V.log.slice(-2).map(l => h('div', null, l))));
+}
+let islekArmed = null;
+function discard(id){
+const mine = V.hands[V.me];
+if (mine.length > 1 && E.isIslek(V, id) && islekArmed !== id){
+islekArmed = id;
+return toast('Bu taş işlek! Atarsan +' + E.PENALTY + ' ceza yazılır. Yine de atmak için tekrar “Taş at”a bas.');
+}
+islekArmed = null;
+act({type:'discard', tile: id}).then(r => { if (r && r.ok) sel.clear(); });
+}
+function stage(ids, pairs){
+if (staged.length && stagedPairs !== pairs) return toast(pairs ? 'Perlerle çiftler karışmaz. Önce temizle.' : 'Çiftlerle perler karışmaz. Önce temizle.');
+const v = pairs ? E.validPair(ids, V) : E.validateMeld(ids, V);
+if (!v) return toast(pairs ? 'Bu iki taş çift değil.' : 'Bu taşlar geçerli bir per değil.');
+stagedPairs = pairs; staged.push({ids: ids.slice(), v}); sel.clear(); render();
+}
+function suggest(pairs){
+const mine = V.hands[V.me];
+if (pairs){
+const pr = E.findPairs(mine, V);
+staged = pr.map(ids => ({ids, v: E.validPair(ids, V)})); stagedPairs = true;
+if (!pr.length) toast('Elinde çift yok.');
+else if (pr.length < E.PAIRS_MIN) toast(`${pr.length} çiftin var — çiftten açmak için ${E.PAIRS_MIN} gerekir.`);
+} else {
+const p = E.partition(mine, V);
+staged = p.melds.map(ids => ({ids, v: E.validateMeld(ids, V)})); stagedPairs = false;
+if (!staged.length) toast('Elinde per bulunamadı.');
+else if (p.pts < E.OPEN_MIN) toast(`En iyi dizilim ${p.pts} puan — açmaya yetmiyor.`);
+}
+const used = staged.reduce((a, s) => a + s.ids.length, 0);
+if (used >= mine.length && staged.length) staged.pop();
+sel.clear(); render();
+}
+function renderResult(){
+const r = V.result; if (!r) return;
+const tbl = h('table', {class:'res'}, h('tr', null, h('th', null, 'Oyuncu'), h('th', null, 'El'), h('th', null, 'Ceza'), h('th', null, 'Toplam')));
+for (let i = 0; i < 4; i++){
+const pen = r.pen ? r.pen[i] : 0;
+tbl.append(h('tr', null,
+h('td', null, h('b', null, seatName(i)), i === r.winner ? ' 🏆' : '', V.opened[i] ? '' : h('span', {class:'badge'}, 'açmadı'),
+h('div', {class:'mini'}, (r.hands[i] || []).map(id => tileEl(id, {small:true})))),
+h('td', null, fmt(r.base ? r.base[i] : r.pts[i])),
+h('td', null, pen ? fmt(pen) : '—'),
+h('td', null, h('b', null, String(V.scores[i])))));
+}
+let title = r.winner >= 0 ? seatName(r.winner) + (r.okeyFinish ? ' okey atarak bitirdi!' : ' eli bitirdi!') : 'Taşlar bitti';
+let champ = null;
+if (V.over){
+const min = Math.min(...V.scores);
+champ = h('div', {class:'card', style:'text-align:center;background:rgba(242,193,78,.18)'},
+h('div', {class:'note'}, 'Parti bitti (' + V.maxRounds + ' el)'),
+h('div', {style:'font-size:22px;font-weight:800'}, '🏆 ' + V.seats.map((s, i) => V.scores[i] === min ? seatName(i) : null).filter(Boolean).join(', ')));
+}
+const modal = h('div', {class:'modal'}, h('div', {class:'box'},
+h('h2', {style:'margin:0 0 6px'}, title),
+h('div', {class:'note'}, 'El ' + V.round + '/' + V.maxRounds + '. Düşük puan iyidir. Bitiren −101, açamayan +202, açanlar elde kalanların toplamı (çiftten açan ×2). ' + (r.okeyFinish ? 'Okeyle bitti: diğerlerinin puanı ×2. ' : '') + 'İşlek taş atan +101.'),
+champ, tbl,
+h('div', {class:'row', style:'margin-top:12px;justify-content:center'},
+V.isHost ? h('button', {class:'pri', onclick: () => act({type:'next'})}, V.over ? 'Yeni parti' : 'Sonraki el') : h('div', {class:'note'}, 'Masa sahibinin devam etmesi bekleniyor…'))));
+app.append(modal);
+}
+const fmt = (n) => (n > 0 ? '+' : '') + n;
+function showScores(){
+if (!V) return;
+const box = h('div', {class:'box'}, h('h2', {style:'margin:0 0 8px'}, 'Skor tablosu'),
+h('div', {style:'overflow-x:auto'}, h('table', {class:'res'},
+h('tr', null, h('th', null, 'Oyuncu'), (V.history || []).map((_, k) => h('th', null, String(k + 1))), h('th', null, 'Toplam')),
+[0,1,2,3].map(i => h('tr', null, h('td', null, seatName(i)), (V.history || []).map(p => h('td', null, String(p[i]))), h('td', null, h('b', null, String(V.scores[i]))))))),
+h('div', {class:'note', style:'margin-top:6px'}, 'Parti ' + V.maxRounds + ' el sürer, en düşük toplam kazanır.'),
+V.isHost && backend && backend.kind !== 'local' ? h('div', {class:'row', style:'margin-top:10px'}, V.seats.map((s, i) => s && !s.host && !s.bot && V.status !== 'lobby' ? h('button', {class:'ghost sm', onclick: () => { act({type:'kick', seat:i}); m.remove(); }}, s.name + ' → bot') : null)) : null,
+h('div', {class:'row', style:'margin-top:12px;justify-content:flex-end'},
+V.isHost ? h('button', {class:'ghost sm', onclick: () => { if (confirmBox()) { act({type:'reset'}); m.remove(); } }}, 'Masayı sıfırla') : null,
+h('button', {onclick: () => m.remove()}, 'Kapat')));
+const m = h('div', {class:'modal', onclick: (e) => { if (e.target === m) m.remove(); }}, box);
+document.body.append(m);
+}
+let resetArmed = 0;
+function confirmBox(){ if (Date.now() - resetArmed < 3000) return true; resetArmed = Date.now(); toast('Sıfırlamak için tekrar dokun.'); return false; }
+function showRules(){
+const m = h('div', {class:'modal', onclick: (e) => { if (e.target === m) m.remove(); }}, h('div', {class:'box rules'},
+h('h2', {style:'margin:0'}, '101 Okey — kısa kurallar'),
+h('ul', null,
+h('li', null, '106 taş: 4 renk × 1–13 × 2 + 2 sahte okey (✿). Başlayan 22, diğerleri 21 taş alır.'),
+h('li', null, 'Göstergenin bir üstü (aynı renk) okeydir ★ — her taşın yerine geçer. Sahte okey, okey taşının değerini taşır.'),
+h('li', null, 'Sıran gelince ortadan ya da solundakinin attığı taşı al, sonra bir taş at. Yerden aldığın taşı aynı el kullanmalısın.'),
+h('li', null, 'Per: aynı renk ardışık en az 3 taş (12-13-1 olur) ya da aynı sayı farklı renk 3–4 taş.'),
+h('li', null, 'Elini açmak için perlerin toplamı en az 101 olmalı, ya da en az 5 çift indirmelisin.'),
+h('li', null, 'Açtıktan sonra yeni per indirebilir, masadaki perlere taş işleyebilirsin (taşı seç, pere dokun).'),
+h('li', null, 'Son taşını atan eli bitirir. Ortadaki taşlar biterse el kimse bitirmeden kapanır.'),
+h('li', null, 'Puan: bitiren −101, açamayan +202, açanlar elindeki taşların toplamı (çiftten açan ×2).'),
+h('li', null, 'Son taş olarak okey atarak biten olursa diğerlerinin el puanı ×2 yazılır.'),
+h('li', null, 'Masadaki bir pere işlenebilecek (işlek) taşı atan +101 ceza alır.'),
+h('li', null, 'Göstergenin eşi (gösterge ile aynı taş) çiftten açarken herhangi bir taşla çift sayılır.'),
+h('li', null, 'Parti 7 el sürer; en düşük toplam puan kazanır.')),
+h('div', {class:'row', style:'justify-content:flex-end'}, h('button', {onclick: () => m.remove()}, 'Tamam'))));
+document.body.append(m);
+}
+renderHome();
+(async () => {
+if (MODE === 'server'){ online = {kind:'server', ready:true, reason:''}; serverWatchLobby(); }
+else {
+online.ready = true; online.kind = null;
+}
+renderHome();
+})();
+})();
+</script>
+</body>
+</html>
