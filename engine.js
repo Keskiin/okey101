@@ -165,7 +165,7 @@ round: 0, dealer: 0, scores: [0, 0, 0, 0], log: [], v: 0, updated: Date.now(),
 hands: [[], [], [], []], pile: [], discards: [[], [], [], []], melds: [],
 opened: [0, 0, 0, 0], openPts: [0, 0, 0, 0], indicator: null, okC: 0, okN: 1,
 turn: 0, phase: 'draw', taken: null, turnMelded: false, result: null,
-maxRounds: MAX_ROUNDS, pen: [0, 0, 0, 0], discN: [0, 0, 0, 0], history: [], over: false,
+maxRounds: MAX_ROUNDS, pen: [0, 0, 0, 0], discN: [0, 0, 0, 0], history: [], over: false, turnAt: 0, chat: [],
 };
 }
 function shuffle(a) {
@@ -189,7 +189,7 @@ st.discards = [[], [], [], []]; st.melds = [];
 st.opened = [0, 0, 0, 0]; st.openPts = [0, 0, 0, 0];
 st.turn = start; st.phase = 'play'; st.taken = null; st.turnMelded = false;
 st.pen = [0, 0, 0, 0]; st.discN = [0, 0, 0, 0];
-st.status = 'playing'; st.round++; st.result = null;
+st.status = 'playing'; st.round++; st.result = null; st.turnAt = Date.now();
 addLog(st, `${st.round}/${st.maxRounds}. el başladı. ${nm(st, start)} 22 taşla başlıyor.`);
 }
 const nm = (st, i) => (st.seats[i] && st.seats[i].name) || `Oyuncu ${i + 1}`;
@@ -270,6 +270,16 @@ if (!isHost) return fail('Sadece masa sahibi');
 if (st.status !== 'roundEnd') return fail('El bitmedi');
 if (st.over) { st.round = 0; st.scores = [0, 0, 0, 0]; st.history = []; st.over = false; }
 st.dealer = (st.dealer + 1) % 4; deal(st); return done();
+case 'chat': {
+const i = a.i | 0;
+if (me < 0 || i < 0 || i >= 16) return fail('Mesaj gönderilemedi');
+st.chat = (st.chat || []).filter((c) => Date.now() - c.at < 60000);
+const last = st.chat.filter((c) => c.s === me).pop();
+if (last && Date.now() - last.at < 1500) return fail('Biraz yavaş :)');
+st.chat.push({ s: me, i, at: Date.now() });
+if (st.chat.length > 12) st.chat.splice(0, st.chat.length - 12);
+return done();
+}
 case 'reset':
 if (!isHost) return fail('Sadece masa sahibi');
 { const keep = st.seats, host = st.host, code = st.code;
@@ -366,7 +376,7 @@ addLog(st, `${nm(st, me)} işlek taş attı (+${PENALTY} ceza).`);
 }
 removeFrom(hand, [t]); st.discards[me].push(t); st.discN[me]++;
 if (!hand.length) { endRound(st, me, info(t, st).wild); return done(); }
-st.turn = (me + 1) % 4; st.phase = 'draw'; st.taken = null; st.turnMelded = false;
+st.turn = (me + 1) % 4; st.phase = 'draw'; st.taken = null; st.turnMelded = false; st.turnAt = Date.now();
 if (!st.pile.length) endRound(st, -1);
 return done();
 }

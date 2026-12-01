@@ -7,6 +7,7 @@ const path = require('path');
 const E = require('./engine.js');
 
 const PORT = process.env.PORT || 3000;
+const TURN_MS = +process.env.TURN_MS || 45000; // hamle süresi
 const ENGINE = fs.readFileSync(path.join(__dirname, 'engine.js'), 'utf8');
 const HTML = fs.readFileSync(path.join(__dirname, 'index.src.html'), 'utf8')
   .replace('//__MODE__', () => "window.OKEY_MODE='server';")
@@ -24,18 +25,49 @@ function newCode() {
 }
 function broadcast(t) {
   for (const c of t.clients) {
-    try { c.res.write('data: ' + JSON.stringify(E.view(t.st, c.uid)) + '\n\n'); } catch (e) {}
+    try { c.res.write('data: ' + JSON.stringify(viewFor(t, c.uid)) + '\n\n'); } catch (e) {}
   }
-  scheduleBot(t);
+  scheduleTurn(t);
 }
-function scheduleBot(t) {
+function viewFor(t, uid) {
+  const v = E.view(t.st, uid);
+  v.now = Date.now(); v.turnMs = TURN_MS;
+  return v;
+}
+// Botlar oynar; insan oyuncunun süresi dolarsa hamlesi otomatik yapılır
+function scheduleTurn(t) {
   clearTimeout(t.botT);
   const st = t.st;
-  if (st.status !== 'playing' || !st.seats[st.turn] || !st.seats[st.turn].bot) return;
-  t.botT = setTimeout(() => {
-    const n = E.botTurn(t.st);
-    if (n) { t.st = n; broadcast(t); }
-  }, 900);
+  if (st.status !== 'playing' || !st.seats[st.turn]) return;
+  const s = st.seats[st.turn];
+  if (s.bot) {
+    t.botT = setTimeout(() => {
+      const n = E.botTurn(t.st);
+      if (n) { n.v = (t.st.v || 0) + 1; t.st = n; broadcast(t); }
+    }, 900);
+  } else {
+    const v = st.v;
+    t.botT = setTimeout(() => { if (t.st.v === v) autoPlay(t); }, Math.max(0, (st.turnAt || Date.now()) + TURN_MS - Date.now()) + 300);
+  }
+}
+function autoPlay(t) {
+  let cur = t.st;
+  const seat = cur.turn, s = cur.seats[seat];
+  if (cur.status !== 'playing' || !s || s.bot) return;
+  const tryA = (a) => { const r = E.apply(cur, { uid: s.uid }, a); if (r.ok) { cur = r.state; return true; } return false; };
+  if (cur.phase === 'play' && cur.taken != null && cur.hands[seat].includes(cur.taken) && !cur.turnMelded) tryA({ type: 'return' });
+  if (cur.phase === 'draw') tryA({ type: 'draw' });
+  if (cur.status === 'playing' && cur.turn === seat && cur.phase === 'play') {
+    const h = cur.hands[seat].slice().reverse();
+    const bad = (id) => (E.info(id, cur).wild ? 2 : 0) + (E.isIslek(cur, id) ? 1 : 0);
+    h.sort((a, b) => bad(a) - bad(b));
+    for (const id of h) if (tryA({ type: 'discard', tile: id })) break;
+  }
+  if (cur === t.st) return;
+  cur.log.push(`${s.name} süresi doldu, hamlesi otomatik yapıldı.`);
+  cur.v = (t.st.v || 0) + 1;
+  t.st = cur;
+  broadcast(t);
 }
 function body(req) {
   return new Promise((resolve) => {
@@ -95,7 +127,7 @@ const server = http.createServer(async (req, res) => {
     if (!t || !validUid(uid)) { res.write('data: {"gone":true}\n\n'); return res.end(); }
     const c = { res, uid };
     t.clients.add(c); t.touched = Date.now();
-    res.write('data: ' + JSON.stringify(E.view(t.st, uid)) + '\n\n');
+    res.write('data: ' + JSON.stringify(viewFor(t, uid)) + '\n\n');
     const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) {} }, 20000);
     req.on('close', () => { clearInterval(ping); t.clients.delete(c); });
     return;

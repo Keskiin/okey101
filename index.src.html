@@ -52,6 +52,31 @@ padding-top:calc(var(--th)*.1);font-weight:800;font-size:calc(var(--tw)*.55);pos
 .dropok{outline:3px dashed var(--gold);outline-offset:2px;border-radius:8px}
 .rinfo{font-size:12px;color:#f6e7c8;text-align:center;margin-bottom:6px;min-height:16px}
 .pile,.dslot{touch-action:none}
+.felt{background:radial-gradient(ellipse at 50% 42%,#1d9566 0%,#11704b 55%,#0b5238 100%);border:7px solid #6b4222;border-radius:24px;
+box-shadow:inset 0 0 34px rgba(0,0,0,.38),0 8px 16px rgba(0,0,0,.35);padding:6px;display:grid;
+grid-template-columns:66px minmax(0,1fr) 66px;grid-template-rows:auto minmax(0,1fr) auto;gap:4px}
+.pl{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;min-width:0;position:relative}
+.pl.top{flex-direction:row;justify-content:center;gap:8px;text-align:left}
+.av{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;color:#fff;
+border:3px solid rgba(255,255,255,.28);position:relative;flex:none;box-shadow:0 3px 6px rgba(0,0,0,.35)}
+.av.turn{border-color:var(--gold);box-shadow:0 0 0 4px rgba(242,193,78,.35),0 3px 6px rgba(0,0,0,.35)}
+.pl .nm{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .meta{font-size:11px;color:#cfe8dc}
+.tbar{height:5px;border-radius:3px;background:rgba(0,0,0,.25);width:46px;overflow:hidden;margin:2px auto 0}
+.tbar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s linear}
+.corner{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;position:relative}
+.corner .cnt2{font-size:10px;color:#cfe8dc;margin-top:2px}
+.cen{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cenrow{display:flex;justify-content:center;align-items:flex-end;gap:16px}
+.msg{grid-column:2;align-self:center;text-align:center;font-size:13px;color:var(--gold);font-weight:700}
+.msg .tm{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font-weight:700}
+.msg .tm.low{background:#c0392b}
+.bubble{position:absolute;top:-4px;left:50%;transform:translate(-50%,-100%);background:#fff;color:#111;border-radius:12px;padding:3px 9px;
+font-size:13px;font-weight:600;white-space:nowrap;z-index:6;box-shadow:0 3px 8px rgba(0,0,0,.3);animation:pop .18s ease-out}
+@keyframes pop{from{transform:translate(-50%,-80%) scale(.6);opacity:0}}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+a.btnlink{display:inline-block;text-decoration:none;font-weight:700;border-radius:10px;padding:9px 13px;background:var(--gold);color:#3a2600}
+.felt .melds{background:rgba(0,0,0,.14)}
 .slot{width:var(--tw);height:var(--th);border-radius:6px;border:2px dashed rgba(255,255,255,.25);flex:none}
 .top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .top .code{font-weight:800;letter-spacing:1px}
@@ -140,6 +165,22 @@ let online = { kind: null, ready: false, reason: '' };
 let sel = new Set(), lastKey = '';
 const ROW = 15, NSLOT = ROW * 2;
 let slots = new Array(NSLOT).fill(null), pendingSlot = null, drag = null, needRender = false;
+const AVC = ['#e0533d', '#c98a00', '#2f7ae5', '#7a49c9'];
+const QUICK = ['👋 Selam', '👍 Güzel', '😂', '😮', '🔥 Hadi!', '🙏 Pardon', '😎', '⏳ Bekle', '👏 Bravo', '😅 Şanssızım'];
+let muted = store('okey_mute') === '1', actx = null, bubbleT = null;
+function snd(kind){
+if (muted) return;
+try {
+actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+const t0 = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+o.type = kind === 'turn' ? 'sine' : 'triangle';
+o.frequency.value = kind === 'turn' ? 880 : kind === 'bad' ? 200 : 520;
+if (kind === 'tak') o.frequency.exponentialRampToValueAtTime(260, t0 + .07);
+g.gain.setValueAtTime(.18, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + (kind === 'turn' ? .4 : .1));
+o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + .45);
+} catch(e){}
+}
+document.addEventListener('pointerdown', () => { try { if (actx && actx.state === 'suspended') actx.resume(); } catch(e){} }, true);
 function tileEl(id, opts){
 opts = opts || {};
 const f = E.face(id);
@@ -226,8 +267,9 @@ const onlineCard = h('div', {class:'card'});
 if (!online.ready){
 onlineCard.append(h('div', {class:'note'}, 'Çevrimiçi bağlantı kontrol ediliyor…'));
 } else if (!online.kind){
-onlineCard.append(h('b', null, 'Arkadaşlarla online oyun'),
-h('div', {class:'note'}, 'Online masalar oyun sunucusunda açılır: sunucu adresini açan herkes masa kurup katılabilir. Eller sunucuda saklanır, her oyuncuya sadece kendi taşları gönderilir; başkasının elini kimse göremez. Bu sayfada 3 bota karşı pratik yapabilirsin.'));
+onlineCard.append(h('div', {class:'row'}, h('b', {class:'grow'}, 'Arkadaşlarla online oyna'),
+h('a', {class:'btnlink', href:'https://okey101-gget.onrender.com', target:'_blank', rel:'noopener'}, 'Online oyna →')),
+h('div', {class:'note', style:'margin-top:6px'}, 'Masa kurma ve arkadaşlarla oynama okey101-gget.onrender.com adresinde. Bu sayfa 3 bota karşı pratik içindir.'));
 } else {
 onlineCard.append(
 h('div', {class:'row'}, h('b', {class:'grow'}, 'Arkadaşlarla oyna'),
@@ -256,7 +298,15 @@ h('div', {class:'row', style:'justify-content:center;margin-top:6px'}, h('button
 }
 function onView(v){
 if (screen !== 'table') return;
+const prev = V;
 V = v;
+V._off = V.now ? Date.now() - V.now : 0;
+if (prev && prev.code === V.code && V.status === 'playing'){
+const dc = (x) => x.discards.reduce((a, d) => a + d.length, 0) + x.melds.reduce((a, m) => a + m.t.length, 0);
+if (dc(V) !== dc(prev)) snd('tak');
+if (V.me >= 0 && V.turn === V.me && prev.turn !== V.me) setTimeout(() => snd('turn'), 120);
+if (V.me >= 0 && V.pen && prev.pen && V.pen[V.me] > prev.pen[V.me]) snd('bad');
+}
 const mine = V.me >= 0 && Array.isArray(V.hands[V.me]) ? V.hands[V.me] : [];
 const key = V.code + ':' + V.round;
 if (key !== lastKey){
@@ -295,52 +345,57 @@ return mode === 'run' ? c * 100 + n + (f.fake ? .5 : 0) : n * 10 + c + (f.fake ?
 function placeChunks(chunks){
 const out = new Array(NSLOT).fill(null);
 let pos = 0;
-for (const ch of chunks){
-const c = ch.slice();
+chunks.forEach((ch, ci) => {
+if (pos < 0) return;
+const c = ch.slice(), lastChunk = ci === chunks.length - 1;
 while (c.length){
 const row = Math.floor(pos / ROW), col = pos % ROW;
-if (row >= 2) return null;
+if (row >= 2){ pos = -1; return; }
 const room = ROW - col;
-if (c.length > room && c.length <= ROW && col > 0){ pos = (row + 1) * ROW; continue; }
+if (!lastChunk && c.length > room && c.length <= ROW && col > 0){ pos = (row + 1) * ROW; continue; }
 for (const id of c.splice(0, room)) out[pos++] = id;
 }
-pos++;
-}
-return out;
+if (pos % ROW !== 0) pos++;
+});
+return pos < 0 ? null : out;
 }
 function layout(mode, ids){
 ids = ids.slice();
-let chunks = [];
-const wild = ids.filter(id => tileKey(id, 'run') >= 1e6);
-const rest = ids.filter(id => tileKey(id, 'run') < 1e6);
+const byRun = (a, b) => tileKey(a, 'run') - tileKey(b, 'run');
+const byPair = (a, b) => tileKey(a, 'pair') - tileKey(b, 'pair');
+let groups = [], loose = [];
 if (mode === 'per'){
 const p = E.partition(ids, V);
 const used = new Set(p.melds.flat());
-chunks = p.melds.slice();
-const left = ids.filter(id => !used.has(id)).sort((a, b) => tileKey(a, 'run') - tileKey(b, 'run'));
-if (left.length) chunks.push(left);
+groups = p.melds.slice();
+loose = ids.filter(id => !used.has(id)).sort(byRun);
 } else if (mode === 'pair'){
 const pr = E.findPairs(ids, V);
 const used = new Set(pr.flat());
-chunks = [pr.flat()];
-const left = ids.filter(id => !used.has(id)).sort((a, b) => tileKey(a, 'pair') - tileKey(b, 'pair'));
-if (left.length) chunks.push(left);
+groups = pr.map(x => x.slice()).sort((a, b) => byPair(a[0], b[0]));
+loose = ids.filter(id => !used.has(id)).sort(byPair);
 } else {
-rest.sort((a, b) => tileKey(a, 'run') - tileKey(b, 'run'));
+const wild = ids.filter(id => tileKey(id, 'run') >= 1e6);
+const rest = ids.filter(id => tileKey(id, 'run') < 1e6).sort(byRun);
 let cur = [];
+const flush = () => { if (cur.length >= 2) groups.push(cur); else loose.push(...cur); cur = []; };
 for (const id of rest){
 const last = cur[cur.length - 1];
 if (last != null){
 const a = tileKey(last, 'run'), b = tileKey(id, 'run');
-if (Math.floor(a / 100) !== Math.floor(b / 100) || Math.floor(b) - Math.floor(a) > 1){ chunks.push(cur); cur = []; }
+if (Math.floor(a / 100) !== Math.floor(b / 100) || Math.floor(b) - Math.floor(a) !== 1) flush();
 }
 cur.push(id);
 }
-if (cur.length) chunks.push(cur);
-if (wild.length) chunks.push(wild);
+flush();
+loose.push(...wild);
 }
-chunks = chunks.filter(c => c.length);
-return placeChunks(chunks) || placeChunks([chunks.flat()]) || ids.concat(new Array(Math.max(0, NSLOT - ids.length)).fill(null)).slice(0, NSLOT);
+const tries = [groups.concat(loose.length ? [loose] : [])];
+if (mode === 'pair') tries.push([groups.flat(), loose].filter(c => c.length));
+else tries.push(groups.filter(g => g.length >= 3).concat([groups.filter(g => g.length < 3).flat().concat(loose)].filter(c => c.length)));
+tries.push([ids]);
+for (const t of tries){ const r = placeChunks(t); if (r) return r; }
+return ids.concat(new Array(Math.max(0, NSLOT - ids.length)).fill(null)).slice(0, NSLOT);
 }
 function rackGroups(){
 const gs = [];
@@ -456,6 +511,8 @@ return h('div', {class:'top'},
 h('button', {class:'ghost sm', onclick: () => { if (V && V.status === 'lobby' && V.me >= 0 && backend.kind !== 'local') act({type:'stand'}); goHome(); }}, '← Çık'),
 h('div', {class:'grow'}, backend.kind === 'local' ? h('b', null, 'Botlara karşı') : h('span', null, 'Masa ', h('span', {class:'code'}, V.code))),
 V.round ? h('span', {class:'note'}, 'El ' + V.round + '/' + V.maxRounds) : null,
+backend.kind === 'server' && V.me >= 0 ? h('button', {class:'ghost sm', onclick: showChat}, '💬') : null,
+h('button', {class:'ghost sm', onclick: () => { muted = !muted; store('okey_mute', muted ? '1' : '0'); render(); }}, muted ? '🔇' : '🔊'),
 h('button', {class:'ghost sm', onclick: showScores}, 'Skor'),
 h('button', {class:'ghost sm', onclick: showRules}, '?'));
 }
@@ -488,16 +545,31 @@ V.isHost ? h('button', {class:'pri', disabled: !full, onclick: () => act({type:'
 V.me < 0 ? h('div', {class:'note', style:'text-align:center;margin-top:8px'}, 'Oynamak için boş bir koltuğa otur.') : ''
 );
 }
-function oppBox(i, label){
+function bubbleFor(i){
+const now = Date.now() - (V._off || 0);
+const c = (V.chat || []).filter(x => x.s === i && now - x.at < 4000).pop();
+if (!c) return null;
+clearTimeout(bubbleT); bubbleT = setTimeout(render, 4100);
+return h('div', {class:'bubble'}, QUICK[c.i] || '');
+}
+function playerBox(i, cls){
 const s = V.seats[i];
 const n = typeof V.hands[i] === 'number' ? V.hands[i] : V.hands[i].length;
+const turn = V.status === 'playing' && V.turn === i;
+const av = h('div', {class:'av' + (turn ? ' turn' : ''), style:'background:' + AVC[i]}, s ? (s.bot ? '🤖' : (s.name || '?').slice(0, 1).toLocaleUpperCase('tr')) : '—');
+const b = bubbleFor(i); if (b) av.append(b);
+return h('div', {class:'pl ' + (cls || '')}, av,
+h('div', {style:'min-width:0;max-width:100%'},
+h('div', {class:'nm'}, s ? s.name : '—'),
+h('div', {class:'meta'}, n + ' taş', V.opened[i] ? h('span', {class:'badge ok'}, V.opened[i] === 'p' ? V.openPts[i] + ' çift' : String(V.openPts[i])) : null),
+V.turnMs ? h('div', {class:'tbar', 'data-tbar': i}, h('i')) : null));
+}
+function corner(i, extra){
 const d = V.discards[i];
-const box = h('div', {class:'opp' + (V.status === 'playing' && V.turn === i ? ' turn' : '')},
-h('div', {class:'note', style:'font-size:11px'}, label),
-h('div', {class:'nm'}, s ? s.name : '—', s && s.bot ? ' 🤖' : ''),
-h('div', {class:'meta'}, n + ' taş', V.opened[i] ? h('span', {class:'badge ok'}, V.opened[i] === 'p' ? V.openPts[i] + ' çift' : V.openPts[i] + '') : null),
-d.length ? h('div', {class:'disc'}, tileEl(d[d.length-1], {small:true})) : null);
-return box;
+const c = h('div', Object.assign({class:'corner'}, extra || {}),
+d.length ? tileEl(d[d.length-1]) : h('div', {class:'slot'}),
+h('div', {class:'cnt2'}, extra && extra.label ? extra.label : (d.length ? d.length + ' taş' : '')));
+return c;
 }
 function renderGame(){
 const me = V.me >= 0 ? V.me : 0, spectator = V.me < 0;
@@ -507,13 +579,9 @@ const mine = spectator ? [] : V.hands[V.me];
 const opened = !spectator && V.opened[V.me];
 const pile = h('div', {class:'pile' + (turn && phase === 'draw' && V.pileN ? ' can' : ''), onpointerdown: (e) => beginDrag(e, 'pile', null)},
 backTile(), h('div', {class:'cnt'}, V.pileN));
-const center = h('div', {class:'center'},
-h('div', null, tileEl(V.indicator), h('div', {class:'lbl'}, 'Gösterge')),
-h('div', null, pile, h('div', {class:'lbl'}, 'Ortadan çek')),
-h('div', null, h('div', {style:'text-align:center;font-weight:800'}, h('span', {class:'tile small c' + V.okC, style:'display:inline-flex;cursor:default'}, String(V.okN))), h('div', {class:'lbl'}, 'Okey ★')));
 const melds = h('div', {class:'melds'});
 const canAdd = turn && phase === 'play' && opened && sel.size > 0;
-if (!V.melds.length) melds.append(h('div', {class:'note', style:'padding:8px'}, 'Henüz açan yok. Açmak için 101 puanlık per ya da 5 çift gerekir.'));
+if (!V.melds.length) melds.append(h('div', {class:'note', style:'padding:8px;text-align:center'}, 'Açmak için 101 puan ya da 5 çift'));
 for (let o = 0; o < 4; o++){
 const list = V.melds.map((m, idx) => ({m, idx})).filter(x => x.m.o === o);
 if (!list.length) continue;
@@ -522,21 +590,28 @@ list.map(({m, idx}) => h('div', {class:'meld' + (canAdd && m.k !== 'pair' ? ' ca
 onclick: () => { if (canAdd && m.k !== 'pair') act({type:'add', meld: idx, tiles: [...sel]}).then(r => { if (r && r.ok) sel.clear(); }); }},
 m.t.map(id => tileEl(id, {small:true}))))));
 }
-const ld = V.discards[L], md = spectator ? [] : V.discards[V.me];
+const center = h('div', {class:'cen'},
+h('div', {class:'cenrow'},
+h('div', null, tileEl(V.indicator), h('div', {class:'lbl'}, 'Gösterge')),
+h('div', null, pile, h('div', {class:'lbl'}, 'Deste')),
+h('div', null, h('span', {class:'tile c' + V.okC, style:'cursor:default'}, String(V.okN)), h('div', {class:'lbl'}, 'Okey ★'))),
+melds);
+const ld = V.discards[L];
 const canTake = turn && phase === 'draw' && ld.length;
 let msg = '';
 if (V.status === 'playing'){
 if (spectator) msg = 'İzliyorsun — sıra: ' + seatName(V.turn);
 else if (!turn) msg = 'Sıra: ' + seatName(V.turn);
-else if (phase === 'draw') msg = 'Sıra sende: ortadan çek ya da soldakini al';
+else if (phase === 'draw') msg = 'Sıra sende: desteden ya da soldan çek';
 else if (V.taken != null && mine.includes(V.taken)) msg = 'Yerden aldığın taşı bu el kullan';
-else msg = 'Per aç/işle, sonra taşı “At” kutusuna sürükle';
+else msg = 'Diz, aç/işle, sonra “At”a sürükle';
 }
-const disrow = h('div', {class:'disrow'},
-h('div', {class:'dslot' + (canTake ? ' can' : ''), onpointerdown: (e) => { if (ld.length) beginDrag(e, 'take', ld[ld.length-1]); }},
-ld.length ? tileEl(ld[ld.length-1]) : h('div', {class:'slot'}), h('div', {class:'lbl'}, 'Soldan')),
-h('div', {class:'mid'}, msg),
-h('div', {class:'dslot' + (turn && phase === 'play' ? ' can' : ''), 'data-drop': 'discard'}, md.length ? tileEl(md[md.length-1]) : h('div', {class:'slot'}), h('div', {class:'lbl'}, turn && phase === 'play' ? 'At ⬇' : 'Attığın')));
+const felt = h('div', {class:'felt'},
+corner(T), playerBox(T, 'top'), corner(R),
+playerBox(L), center, playerBox(R),
+corner(L, {class:'corner' + (canTake ? ' can dslot' : ' dslot'), label:'Soldan', onpointerdown: (e) => { if (ld.length) beginDrag(e, 'take', ld[ld.length-1]); }}),
+h('div', {class:'msg', style:'position:relative'}, spectator ? null : bubbleFor(V.me), msg, turn && V.turnMs ? h('span', {class:'tm', id:'mytime'}, '') : null),
+corner(me, {class:'corner dslot' + (turn && phase === 'play' ? ' can' : ''), 'data-drop':'discard', label: turn && phase === 'play' ? 'At ⬇' : 'Attığın'}));
 const rack = h('div', {class:'rack'});
 const melds2 = spectator ? [] : rackMelds(), pairs2 = spectator ? [] : rackPairs();
 const meldIds = new Set(melds2.flatMap(x => x.ids)), pairIds = new Set(pairs2.flatMap(x => x.ids));
@@ -588,8 +663,7 @@ h('button', {class:'ghost sm', onclick: () => arrange('per')}, 'Per öner'),
 sel.size ? h('button', {class:'ghost sm', onclick: () => { sel.clear(); render(); }}, 'Seçimi bırak') : null];
 app.replaceChildren(
 topBar(),
-h('div', {class:'opps'}, oppBox(L, 'Solun'), oppBox(T, 'Karşın'), oppBox(R, 'Sağın')),
-center, melds, disrow, rack,
+felt, rack,
 h('div', {class:'actions'}, btns),
 h('div', {class:'actions'}, sortBtns),
 h('div', {class:'log'}, V.log.slice(-2).map(l => h('div', null, l))));
@@ -605,6 +679,19 @@ return toast((isOkey ? 'Bu taş okey! ' : 'Bu taş işlek! ') + 'Atarsan +' + E.
 islekArmed = null;
 act({type:'discard', tile: id}).then(r => { if (r && r.ok) sel.clear(); });
 }
+function showChat(){
+const m = h('div', {class:'modal', onclick: (e) => { if (e.target === m) m.remove(); }}, h('div', {class:'box'},
+h('b', null, 'Hızlı mesaj'),
+h('div', {class:'qgrid'}, QUICK.map((q, i) => h('button', {class:'ghost', onclick: () => { act({type:'chat', i}); m.remove(); }}, q)))));
+document.body.append(m);
+}
+setInterval(() => {
+if (!V || !V.turnMs || V.status !== 'playing' || screen !== 'table') return;
+const rem = Math.max(0, V.turnAt + V.turnMs - (Date.now() - (V._off || 0)));
+document.querySelectorAll('[data-tbar]').forEach(b => { b.firstChild.style.width = (+b.dataset.tbar === V.turn ? rem / V.turnMs * 100 : 0) + '%'; });
+const mt = document.getElementById('mytime');
+if (mt){ const sec = Math.ceil(rem / 1000); mt.textContent = '⏱ ' + sec; mt.classList.toggle('low', sec <= 10); }
+}, 250);
 function renderResult(){
 const r = V.result; if (!r) return;
 const tbl = h('table', {class:'res'}, h('tr', null, h('th', null, 'Oyuncu'), h('th', null, 'El'), h('th', null, 'Ceza'), h('th', null, 'Toplam')));
@@ -668,6 +755,7 @@ h('li', null, 'Son taş olarak okey atarak biten olursa diğerlerinin el puanı 
 h('li', null, 'Masadaki bir pere işlenebilecek (işlek) taşı atan +101 ceza alır.'),
 h('li', null, 'Okey atan +101 ceza alır (son taş olarak okey atıp bitirmek hariç).'),
 h('li', null, 'Göstergenin eşi (gösterge ile aynı taş) çiftten açarken herhangi bir taşla çift sayılır.'),
+h('li', null, 'Her hamle için 45 saniye süre var; süre dolarsa hamle otomatik yapılır (desteden çekip bir taş atılır).'),
 h('li', null, 'Parti 7 el sürer; en düşük toplam puan kazanır.')),
 h('div', {class:'row', style:'justify-content:flex-end'}, h('button', {onclick: () => m.remove()}, 'Tamam'))));
 document.body.append(m);
