@@ -357,7 +357,10 @@ if (st.taken != null && (t === st.taken || hand.includes(st.taken)))
 return fail('Yerden aldığın taşı bu el kullanmalısın (ya da geri koy)');
 if (hand.length === 1 && !st.opened[me]) return fail('Açmadan bitiremezsin');
 const finishing = hand.length === 1;
-if (!finishing && isIslek(st, t)) {
+if (!finishing && info(t, st).wild) {
+st.pen[me] += PENALTY;
+addLog(st, `${nm(st, me)} okey attı (+${PENALTY} ceza).`);
+} else if (!finishing && isIslek(st, t)) {
 st.pen[me] += PENALTY;
 addLog(st, `${nm(st, me)} işlek taş attı (+${PENALTY} ceza).`);
 }

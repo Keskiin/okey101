@@ -55,6 +55,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(HTML);
   }
+  if (p === '/api/ping') { res.writeHead(204); return res.end(); }
   if (req.method === 'GET' && p === '/api/tables') {
     const list = [];
     for (const t of tables.values()) {

@@ -41,10 +41,21 @@ padding-top:calc(var(--th)*.1);font-weight:800;font-size:calc(var(--tw)*.55);pos
 .tile.small{--tw:26px;--th:36px;font-size:15px;border-radius:4px;box-shadow:0 1px 0 #c9bfa5,0 2px 3px rgba(0,0,0,.3)}
 .tile.small .dot{display:none}
 .tile.back{background:linear-gradient(#e7d9b6,#cdb98d)}
+.rack{--rw:min(44px, calc((100vw - 52px) / 15)); --rh:calc(var(--rw) * 1.42)}
+.rgrid{display:grid;grid-template-columns:repeat(15,var(--rw));gap:2px;justify-content:center}
+.rslot{width:var(--rw);height:var(--rh);border-radius:5px;background:rgba(0,0,0,.14)}
+.rack .tile{--tw:var(--rw);--th:var(--rh);touch-action:none;font-size:calc(var(--rw)*.6)}
+.tile.okm{box-shadow:0 2px 0 #c9bfa5,inset 0 -4px 0 #2f9e60}
+.tile.okp{box-shadow:0 2px 0 #c9bfa5,inset 0 -4px 0 #3b82c4}
+.tile.dragging{opacity:.25}
+.dragghost{position:fixed;left:0;top:0;pointer-events:none;z-index:100;--tw:46px;--th:64px;font-size:26px;box-shadow:0 10px 22px rgba(0,0,0,.5)}
+.dropok{outline:3px dashed var(--gold);outline-offset:2px;border-radius:8px}
+.rinfo{font-size:12px;color:#f6e7c8;text-align:center;margin-bottom:6px;min-height:16px}
+.pile,.dslot{touch-action:none}
 .slot{width:var(--tw);height:var(--th);border-radius:6px;border:2px dashed rgba(255,255,255,.25);flex:none}
 .top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .top .code{font-weight:800;letter-spacing:1px}
-.opps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.opps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .opp{background:rgba(0,0,0,.25);border-radius:12px;padding:7px 36px 7px 8px;min-height:72px;position:relative;border:2px solid transparent}
 .opp.turn{border-color:var(--gold)}
 .opp .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
@@ -67,8 +78,7 @@ padding-top:calc(var(--th)*.1);font-weight:800;font-size:calc(var(--tw)*.55);pos
 .disrow .mid{flex:1;text-align:center;font-size:13px;color:var(--gold);padding:0 6px;font-weight:600}
 .dslot{display:flex;flex-direction:column;align-items:center;min-width:44px}
 .dslot.can .tile{outline:3px solid var(--gold)}
-.rack{background:linear-gradient(var(--wood),var(--wood2));border-radius:10px;padding:12px 6px 6px;display:flex;flex-wrap:wrap;gap:3px;
-justify-content:center;min-height:calc(var(--th) + 18px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.rack{background:linear-gradient(var(--wood),var(--wood2));border-radius:10px;padding:8px 4px 8px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center}
 .log{font-size:12px;color:var(--muted);margin-top:8px;min-height:32px}
 .seats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -127,7 +137,9 @@ let screen = 'home';
 let V = null;            // oyuncuya özel görünüm
 let backend = null;      // {kind, act, leave}
 let online = { kind: null, ready: false, reason: '' };
-let sel = new Set(), rackOrder = [], staged = [], stagedPairs = false, lastKey = '';
+let sel = new Set(), lastKey = '';
+const ROW = 15, NSLOT = ROW * 2;
+let slots = new Array(NSLOT).fill(null), pendingSlot = null, drag = null, needRender = false;
 function tileEl(id, opts){
 opts = opts || {};
 const f = E.face(id);
@@ -164,6 +176,7 @@ function serverBackend(code){
 const es = new EventSource('/api/events?t=' + encodeURIComponent(code) + '&u=' + encodeURIComponent(myUid));
 es.onmessage = (ev) => { try { const v = JSON.parse(ev.data); if (v.gone){ toast('Masa bulunamadı.'); goHome(); return; } onView(v); } catch(e){} };
 es.onerror = () => {  };
+const hb = setInterval(() => { fetch('/api/ping').catch(() => {}); }, 4 * 60e3);
 return {
 kind: 'server', code,
 act: async (a) => {
@@ -172,7 +185,7 @@ const r = await fetch('/api/act', {method:'POST', headers:{'content-type':'appli
 return await r.json();
 } catch(e){ return {ok:false, err:'Sunucuya ulaşılamadı'}; }
 },
-leave: () => es.close(),
+leave: () => { es.close(); clearInterval(hb); },
 };
 }
 async function serverCreate(){
@@ -187,7 +200,7 @@ load(); clearInterval(serverPoll); serverPoll = setInterval(load, 5000);
 }
 function goHome(){
 if (backend) backend.leave();
-backend = null; V = null; screen = 'home'; staged = []; sel.clear();
+backend = null; V = null; screen = 'home'; sel.clear(); lastKey = '';
 renderHome();
 }
 async function enterTable(code){
@@ -196,7 +209,7 @@ if (!code) return toast('Masa kodu yaz.');
 if (!ensureName()) return;
 if (backend) backend.leave();
 backend = serverBackend(code);
-screen = 'table'; V = null; rackOrder = []; staged = []; sel.clear();
+screen = 'table'; V = null; sel.clear(); lastKey = '';
 app.replaceChildren(h('div', {class:'card'}, 'Masaya bağlanılıyor…'));
 }
 function ensureName(){
@@ -237,31 +250,191 @@ h('p', {class:'sub'}, '4 kişilik, 7 ellik parti. Boş koltuklara bot oturtabili
 h('div', {class:'card'}, h('div', {class:'row'}, nameInp)),
 onlineCard,
 h('div', {class:'card row'}, h('div', {class:'grow'}, h('b', null, 'Tek başına'), h('div', {class:'note'}, '3 bota karşı hemen oyna')),
-h('button', {class:'ghost', onclick: () => { if (!ensureName()) return; if (backend) backend.leave(); backend = localBackend(); screen = 'table'; rackOrder = []; staged = []; sel.clear(); }}, 'Botlarla oyna')),
+h('button', {class:'ghost', onclick: () => { if (!ensureName()) return; if (backend) backend.leave(); screen = 'table'; lastKey = ''; sel.clear(); backend = localBackend(); }}, 'Botlarla oyna')),
 h('div', {class:'row', style:'justify-content:center;margin-top:6px'}, h('button', {class:'ghost sm', onclick: showRules}, 'Kurallar'))
 );
 }
 function onView(v){
 if (screen !== 'table') return;
-const prevMine = V && V.me >= 0 && Array.isArray(V.hands[V.me]) ? V.hands[V.me] : [];
 V = v;
 const mine = V.me >= 0 && Array.isArray(V.hands[V.me]) ? V.hands[V.me] : [];
 const key = V.code + ':' + V.round;
-if (key !== lastKey){ lastKey = key; rackOrder = []; staged = []; sel.clear(); }
-rackOrder = rackOrder.filter(id => mine.includes(id));
-for (const id of mine) if (!rackOrder.includes(id)) rackOrder.push(id);
-if (!prevMine.length && mine.length) sortRack('run');
+if (key !== lastKey){
+lastKey = key; sel.clear(); pendingSlot = null;
+let saved = null;
+try { saved = JSON.parse(store(rackKey()) || 'null'); } catch(e){}
+slots = Array.isArray(saved) && saved.length === NSLOT ? saved : new Array(NSLOT).fill(null);
+}
+syncRack(mine);
 for (const id of [...sel]) if (!mine.includes(id)) sel.delete(id);
-staged = staged.filter(s => s.ids.every(id => mine.includes(id)));
-if (V.opened && V.me >= 0 && V.opened[V.me]) staged = [];
 render();
 }
-function sortRack(mode){
-if (!V) return;
-const k = (id) => { const f = E.face(id); const wild = !f.fake && E.info(id, V).wild;
-if (wild) return 9999; if (f.fake) return mode === 'run' ? V.okC*100 + V.okN + .5 : V.okN*10 + V.okC + .5;
-return mode === 'run' ? f.c*100 + f.n : f.n*10 + f.c; };
-rackOrder.sort((a,b) => k(a) - k(b));
+const rackKey = () => 'okey_rack:' + (V ? V.code + ':' + V.round : '');
+function saveRack(){ store(rackKey(), JSON.stringify(slots)); }
+function syncRack(mine){
+const set = new Set(mine);
+slots = slots.map(id => (id != null && set.has(id) ? id : null));
+const placed = new Set(slots.filter(x => x != null));
+const fresh = mine.filter(id => !placed.has(id));
+if (!placed.size && fresh.length > 3){ slots = layout('run', mine); saveRack(); return; }
+for (const id of fresh){
+let i = -1;
+if (pendingSlot != null && slots[pendingSlot] == null) i = pendingSlot;
+pendingSlot = null;
+if (i < 0) for (let k = NSLOT - 1; k >= 0; k--) if (slots[k] == null) { i = k; break; }
+if (i >= 0) slots[i] = id;
+}
+if (fresh.length) saveRack();
+}
+function tileKey(id, mode){
+const f = E.face(id);
+if (!f.fake && E.info(id, V).wild) return 1e6 + id;
+const c = f.fake ? V.okC : f.c, n = f.fake ? V.okN : f.n;
+return mode === 'run' ? c * 100 + n + (f.fake ? .5 : 0) : n * 10 + c + (f.fake ? .5 : 0);
+}
+function placeChunks(chunks){
+const out = new Array(NSLOT).fill(null);
+let pos = 0;
+for (const ch of chunks){
+const c = ch.slice();
+while (c.length){
+const row = Math.floor(pos / ROW), col = pos % ROW;
+if (row >= 2) return null;
+const room = ROW - col;
+if (c.length > room && c.length <= ROW && col > 0){ pos = (row + 1) * ROW; continue; }
+for (const id of c.splice(0, room)) out[pos++] = id;
+}
+pos++;
+}
+return out;
+}
+function layout(mode, ids){
+ids = ids.slice();
+let chunks = [];
+const wild = ids.filter(id => tileKey(id, 'run') >= 1e6);
+const rest = ids.filter(id => tileKey(id, 'run') < 1e6);
+if (mode === 'per'){
+const p = E.partition(ids, V);
+const used = new Set(p.melds.flat());
+chunks = p.melds.slice();
+const left = ids.filter(id => !used.has(id)).sort((a, b) => tileKey(a, 'run') - tileKey(b, 'run'));
+if (left.length) chunks.push(left);
+} else if (mode === 'pair'){
+const pr = E.findPairs(ids, V);
+const used = new Set(pr.flat());
+chunks = [pr.flat()];
+const left = ids.filter(id => !used.has(id)).sort((a, b) => tileKey(a, 'pair') - tileKey(b, 'pair'));
+if (left.length) chunks.push(left);
+} else {
+rest.sort((a, b) => tileKey(a, 'run') - tileKey(b, 'run'));
+let cur = [];
+for (const id of rest){
+const last = cur[cur.length - 1];
+if (last != null){
+const a = tileKey(last, 'run'), b = tileKey(id, 'run');
+if (Math.floor(a / 100) !== Math.floor(b / 100) || Math.floor(b) - Math.floor(a) > 1){ chunks.push(cur); cur = []; }
+}
+cur.push(id);
+}
+if (cur.length) chunks.push(cur);
+if (wild.length) chunks.push(wild);
+}
+chunks = chunks.filter(c => c.length);
+return placeChunks(chunks) || placeChunks([chunks.flat()]) || ids.concat(new Array(Math.max(0, NSLOT - ids.length)).fill(null)).slice(0, NSLOT);
+}
+function rackGroups(){
+const gs = [];
+for (let r = 0; r < 2; r++){
+let cur = [];
+for (let c = 0; c < ROW; c++){
+const id = slots[r * ROW + c];
+if (id == null){ if (cur.length) gs.push(cur); cur = []; } else cur.push(id);
+}
+if (cur.length) gs.push(cur);
+}
+return gs;
+}
+function rackMelds(){ return rackGroups().filter(g => g.length >= 3).map(g => ({ids: g, v: E.validateMeld(g, V)})).filter(x => x.v); }
+function rackPairs(){
+const ps = [];
+for (const g of rackGroups()) for (let i = 0; i + 1 < g.length; i += 2){ const v = E.validPair([g[i], g[i+1]], V); if (v) ps.push({ids: [g[i], g[i+1]], v}); }
+return ps;
+}
+function moveTile(from, to){
+if (from === to) return;
+const id = slots[from]; slots[from] = null;
+if (slots[to] == null){ slots[to] = id; return; }
+const start = Math.floor(to / ROW) * ROW, end = start + ROW;
+let k = -1;
+for (let j = to + 1; j < end; j++) if (slots[j] == null){ k = j; break; }
+if (k >= 0){ for (let j = k; j > to; j--) slots[j] = slots[j-1]; slots[to] = id; return; }
+for (let j = to - 1; j >= start; j--) if (slots[j] == null){ k = j; break; }
+if (k >= 0){ for (let j = k; j < to; j++) slots[j] = slots[j+1]; slots[to] = id; return; }
+slots[from] = slots[to]; slots[to] = id;
+}
+function beginDrag(e, src, id){
+if (e.button != null && e.button !== 0) return;
+drag = {src, id, x0: e.clientX, y0: e.clientY, moved: false, ghost: null, origin: e.currentTarget, over: null};
+}
+function dropTarget(x, y){
+const t = document.elementFromPoint(x, y);
+if (!t) return null;
+return t.closest('[data-slot],[data-drop],[data-meld],.rack');
+}
+document.addEventListener('pointermove', (e) => {
+if (!drag) return;
+if (!drag.moved){
+if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 7) return;
+drag.moved = true;
+drag.ghost = drag.id != null ? tileEl(drag.id) : backTile();
+drag.ghost.classList.add('dragghost');
+document.body.append(drag.ghost);
+if (drag.origin) drag.origin.classList.add('dragging');
+}
+e.preventDefault();
+drag.ghost.style.transform = `translate(${e.clientX - 23}px, ${e.clientY - 52}px)`;
+const t = dropTarget(e.clientX, e.clientY - 20);
+if (drag.over !== t){ if (drag.over) drag.over.classList.remove('dropok'); drag.over = t; if (t && t.matches('[data-drop],[data-meld]')) t.classList.add('dropok'); }
+}, {passive: false});
+function endDrag(e, cancel){
+if (!drag) return;
+const d = drag; drag = null;
+if (d.ghost) d.ghost.remove();
+if (d.over) d.over.classList.remove('dropok');
+if (d.origin) d.origin.classList.remove('dragging');
+if (cancel){ render(); return; }
+if (!d.moved){ tapped(d); return; }
+const t = dropTarget(e.clientX, e.clientY - 20);
+dropped(d, t);
+render();
+}
+document.addEventListener('pointerup', (e) => endDrag(e, false));
+document.addEventListener('pointercancel', (e) => endDrag(e, true));
+function tapped(d){
+if (d.src === 'rack'){ sel.has(d.id) ? sel.delete(d.id) : sel.add(d.id); render(); }
+else if (d.src === 'pile' && myTurn() && V.phase === 'draw') act({type:'draw'});
+else if (d.src === 'take' && myTurn() && V.phase === 'draw') act({type:'take'});
+}
+function dropped(d, t){
+if (!t) return;
+if (d.src === 'rack'){
+const from = slots.indexOf(d.id);
+if (t.dataset.slot != null && from >= 0){ moveTile(from, +t.dataset.slot); saveRack(); }
+else if (t.dataset.drop === 'discard'){ if (myTurn() && V.phase === 'play') discard(d.id); else toast('Atmak için sıranın gelmesi ve taş çekmiş olman gerek.'); }
+else if (t.dataset.meld != null){ act({type:'add', meld: +t.dataset.meld, tiles: [d.id]}); }
+} else if ((d.src === 'pile' || d.src === 'take') && myTurn() && V.phase === 'draw'){
+if (t.dataset.slot != null || t.classList.contains('rack')){
+pendingSlot = t.dataset.slot != null && slots[+t.dataset.slot] == null ? +t.dataset.slot : null;
+act({type: d.src === 'pile' ? 'draw' : 'take'});
+}
+}
+}
+function arrange(mode){ const mine = V.hands[V.me]; slots = layout(mode, mine); saveRack(); sel.clear(); render(); }
+async function layDown(list){
+for (const x of list){
+const r = await act({type:'meld', tiles: x.ids});
+if (!r || !r.ok) break;
+}
 }
 const myTurn = () => V && V.status === 'playing' && V.me >= 0 && V.turn === V.me;
 const seatName = (i) => (V.seats[i] && V.seats[i].name) || ('Koltuk ' + (i+1));
@@ -273,6 +446,7 @@ return r;
 }
 function render(){
 if (screen !== 'table' || !V) return;
+if (drag && drag.moved){ needRender = true; return; }
 if (V.status === 'lobby') return renderLobby();
 renderGame();
 if (V.status === 'roundEnd') renderResult();
@@ -311,7 +485,7 @@ seats,
 h('div', {class:'row', style:'margin-top:12px;justify-content:center'},
 V.isHost ? h('button', {class:'pri', disabled: !full, onclick: () => act({type:'start'})}, full ? 'Oyunu başlat' : 'Başlatmak için 4 koltuk dolmalı')
 : h('div', {class:'note'}, 'Masa sahibinin oyunu başlatması bekleniyor…')),
-V.me < 0 ? h('div', {class:'note', style:'text-align:center;margin-top:8px'}, 'Oynamak için boş bir koltuğa otur.') : null
+V.me < 0 ? h('div', {class:'note', style:'text-align:center;margin-top:8px'}, 'Oynamak için boş bir koltuğa otur.') : ''
 );
 }
 function oppBox(i, label){
@@ -331,8 +505,7 @@ const L = (me + 3) % 4, T = (me + 2) % 4, R = (me + 1) % 4;
 const turn = myTurn(), phase = V.phase;
 const mine = spectator ? [] : V.hands[V.me];
 const opened = !spectator && V.opened[V.me];
-const stagedIds = new Set(staged.flatMap(s => s.ids));
-const pile = h('div', {class:'pile' + (turn && phase === 'draw' && V.pileN ? ' can' : ''), onclick: () => { if (turn && phase === 'draw') act({type:'draw'}); }},
+const pile = h('div', {class:'pile' + (turn && phase === 'draw' && V.pileN ? ' can' : ''), onpointerdown: (e) => beginDrag(e, 'pile', null)},
 backTile(), h('div', {class:'cnt'}, V.pileN));
 const center = h('div', {class:'center'},
 h('div', null, tileEl(V.indicator), h('div', {class:'lbl'}, 'Gösterge')),
@@ -345,18 +518,9 @@ for (let o = 0; o < 4; o++){
 const list = V.melds.map((m, idx) => ({m, idx})).filter(x => x.m.o === o);
 if (!list.length) continue;
 melds.append(h('div', {class:'grp'}, h('div', {class:'who'}, seatName(o) + (o === V.me ? ' (sen)' : '')),
-list.map(({m, idx}) => h('div', {class:'meld' + (canAdd && m.k !== 'pair' ? ' can' : ''),
+list.map(({m, idx}) => h('div', {class:'meld' + (canAdd && m.k !== 'pair' ? ' can' : ''), 'data-meld': m.k !== 'pair' ? idx : null,
 onclick: () => { if (canAdd && m.k !== 'pair') act({type:'add', meld: idx, tiles: [...sel]}).then(r => { if (r && r.ok) sel.clear(); }); }},
 m.t.map(id => tileEl(id, {small:true}))))));
-}
-let staging = null;
-if (!spectator && !opened && V.status === 'playing' && (staged.length || (turn && phase === 'play'))){
-const total = staged.reduce((a, s) => a + s.v.pts, 0);
-staging = h('div', {class:'staging'},
-h('div', {class:'row'}, h('b', {class:'grow'}, stagedPairs && staged.length ? `Açılacak çiftler: ${staged.length}/${E.PAIRS_MIN}` : `Açılacak perler: ${total}/${E.OPEN_MIN}`),
-staged.length ? h('button', {class:'ghost sm', onclick: () => { staged = []; render(); }}, 'Temizle') : null),
-h('div', null, staged.length ? staged.map((s, i) => h('div', {class:'meld', onclick: () => { staged.splice(i,1); render(); }}, s.v.order.map(id => tileEl(id, {small:true}))))
-: h('div', {class:'note'}, 'Taşları seç → “Per ekle” / “Çift ekle”. “Öner” en iyi dizilimi bulur.')));
 }
 const ld = V.discards[L], md = spectator ? [] : V.discards[V.me];
 const canTake = turn && phase === 'draw' && ld.length;
@@ -366,18 +530,36 @@ if (spectator) msg = 'İzliyorsun — sıra: ' + seatName(V.turn);
 else if (!turn) msg = 'Sıra: ' + seatName(V.turn);
 else if (phase === 'draw') msg = 'Sıra sende: ortadan çek ya da soldakini al';
 else if (V.taken != null && mine.includes(V.taken)) msg = 'Yerden aldığın taşı bu el kullan';
-else msg = 'İstersen per aç/işle, sonra bir taş at';
+else msg = 'Per aç/işle, sonra taşı “At” kutusuna sürükle';
 }
 const disrow = h('div', {class:'disrow'},
-h('div', {class:'dslot' + (canTake ? ' can' : ''), onclick: () => { if (canTake) act({type:'take'}); }},
+h('div', {class:'dslot' + (canTake ? ' can' : ''), onpointerdown: (e) => { if (ld.length) beginDrag(e, 'take', ld[ld.length-1]); }},
 ld.length ? tileEl(ld[ld.length-1]) : h('div', {class:'slot'}), h('div', {class:'lbl'}, 'Soldan')),
 h('div', {class:'mid'}, msg),
-h('div', {class:'dslot'}, md.length ? tileEl(md[md.length-1]) : h('div', {class:'slot'}), h('div', {class:'lbl'}, 'Attığın')));
+h('div', {class:'dslot' + (turn && phase === 'play' ? ' can' : ''), 'data-drop': 'discard'}, md.length ? tileEl(md[md.length-1]) : h('div', {class:'slot'}), h('div', {class:'lbl'}, turn && phase === 'play' ? 'At ⬇' : 'Attığın')));
 const rack = h('div', {class:'rack'});
+const melds2 = spectator ? [] : rackMelds(), pairs2 = spectator ? [] : rackPairs();
+const meldIds = new Set(melds2.flatMap(x => x.ids)), pairIds = new Set(pairs2.flatMap(x => x.ids));
+const mPts = melds2.reduce((a, x) => a + x.v.pts, 0);
+const pairMode = opened === 'p' || (!opened && pairs2.length > melds2.length * 2);
 if (spectator) rack.append(h('div', {class:'note', style:'padding:10px'}, 'Bu masada koltuğun yok.'));
-for (const id of rackOrder){
-if (stagedIds.has(id)) continue;
-rack.append(tileEl(id, {sel: sel.has(id), onclick: () => { sel.has(id) ? sel.delete(id) : sel.add(id); render(); }}));
+else {
+rack.append(h('div', {class:'rinfo'}, melds2.length || pairs2.length
+? `Dizili perler: ${mPts} puan · Çiftler: ${pairs2.length}`
+: 'Taşları sürükleyerek diz; boşlukla ayrılan gruplar per sayılır.'));
+const grid = h('div', {class:'rgrid'});
+for (let i = 0; i < NSLOT; i++){
+const id = slots[i];
+const cell = h('div', {class:'rslot', 'data-slot': i});
+if (id != null){
+const te = tileEl(id, {sel: sel.has(id)});
+if (pairMode ? pairIds.has(id) : meldIds.has(id)) te.classList.add(pairMode ? 'okp' : 'okm');
+te.addEventListener('pointerdown', (e) => beginDrag(e, 'rack', id));
+cell.append(te);
+}
+grid.append(cell);
+}
+rack.append(grid);
 }
 const btns = [];
 const ids = [...sel];
@@ -388,28 +570,26 @@ if (ld.length) btns.push(h('button', {onclick: () => act({type:'take'})}, 'Solda
 if (turn && phase === 'play'){
 if (V.taken != null && mine.includes(V.taken) && !V.turnMelded) btns.push(h('button', {class:'ghost', onclick: () => act({type:'return'})}, 'Aldığını geri koy'));
 if (!opened){
-btns.push(h('button', {disabled: ids.length < 3, onclick: () => stage(ids, false)}, 'Per ekle'));
-btns.push(h('button', {disabled: ids.length !== 2, onclick: () => stage(ids, true)}, 'Çift ekle'));
-btns.push(h('button', {class:'ghost', onclick: () => suggest(false)}, 'Per öner'));
-btns.push(h('button', {class:'ghost', onclick: () => suggest(true)}, 'Çift öner'));
-if (staged.length){
-const total = staged.reduce((a, s) => a + s.v.pts, 0);
-const ok = stagedPairs ? staged.length >= E.PAIRS_MIN : total >= E.OPEN_MIN;
-btns.push(h('button', {class:'pri', disabled: !ok, onclick: () => act({type:'open', pairs: stagedPairs, melds: staged.map(s => s.ids)}).then(r => { if (r && r.ok) { staged = []; sel.clear(); render(); } })}, 'Elini aç'));
-}
+btns.push(h('button', {class: mPts >= E.OPEN_MIN ? 'pri' : '', disabled: mPts < E.OPEN_MIN,
+onclick: () => act({type:'open', melds: melds2.map(x => x.ids)})}, `Seri aç (${mPts})`));
+btns.push(h('button', {class: pairs2.length >= E.PAIRS_MIN ? 'pri' : '', disabled: pairs2.length < E.PAIRS_MIN,
+onclick: () => act({type:'open', pairs: true, melds: pairs2.map(x => x.ids)})}, `Çift aç (${pairs2.length})`));
+} else if (opened === 's'){
+btns.push(h('button', {disabled: !melds2.length, onclick: () => layDown(melds2)}, `Dizili perleri indir (${melds2.length})`));
 } else {
-btns.push(h('button', {disabled: ids.length < 2, onclick: () => act({type:'meld', tiles: ids}).then(r => { if (r && r.ok) sel.clear(); })}, opened === 'p' ? 'Çift indir' : 'Per indir'));
+btns.push(h('button', {disabled: !pairs2.length, onclick: () => layDown(pairs2)}, `Dizili çiftleri indir (${pairs2.length})`));
 }
 btns.push(h('button', {class:'pri', disabled: ids.length !== 1, onclick: () => discard(ids[0])}, 'Taş at'));
 }
 const sortBtns = spectator ? [] : [
-h('button', {class:'ghost sm', onclick: () => { sortRack('run'); render(); }}, 'Seri diz'),
-h('button', {class:'ghost sm', onclick: () => { sortRack('pair'); render(); }}, 'Çift diz'),
+h('button', {class:'ghost sm', onclick: () => arrange('run')}, 'Seri diz'),
+h('button', {class:'ghost sm', onclick: () => arrange('pair')}, 'Çift diz'),
+h('button', {class:'ghost sm', onclick: () => arrange('per')}, 'Per öner'),
 sel.size ? h('button', {class:'ghost sm', onclick: () => { sel.clear(); render(); }}, 'Seçimi bırak') : null];
 app.replaceChildren(
 topBar(),
 h('div', {class:'opps'}, oppBox(L, 'Solun'), oppBox(T, 'Karşın'), oppBox(R, 'Sağın')),
-center, melds, staging || '', disrow, rack,
+center, melds, disrow, rack,
 h('div', {class:'actions'}, btns),
 h('div', {class:'actions'}, sortBtns),
 h('div', {class:'log'}, V.log.slice(-2).map(l => h('div', null, l))));
@@ -417,35 +597,13 @@ h('div', {class:'log'}, V.log.slice(-2).map(l => h('div', null, l))));
 let islekArmed = null;
 function discard(id){
 const mine = V.hands[V.me];
-if (mine.length > 1 && E.isIslek(V, id) && islekArmed !== id){
+const isOkey = E.info(id, V).wild;
+if (mine.length > 1 && (isOkey || E.isIslek(V, id)) && islekArmed !== id){
 islekArmed = id;
-return toast('Bu taş işlek! Atarsan +' + E.PENALTY + ' ceza yazılır. Yine de atmak için tekrar “Taş at”a bas.');
+return toast((isOkey ? 'Bu taş okey! ' : 'Bu taş işlek! ') + 'Atarsan +' + E.PENALTY + ' ceza yazılır. Yine de atmak için tekrar at.');
 }
 islekArmed = null;
 act({type:'discard', tile: id}).then(r => { if (r && r.ok) sel.clear(); });
-}
-function stage(ids, pairs){
-if (staged.length && stagedPairs !== pairs) return toast(pairs ? 'Perlerle çiftler karışmaz. Önce temizle.' : 'Çiftlerle perler karışmaz. Önce temizle.');
-const v = pairs ? E.validPair(ids, V) : E.validateMeld(ids, V);
-if (!v) return toast(pairs ? 'Bu iki taş çift değil.' : 'Bu taşlar geçerli bir per değil.');
-stagedPairs = pairs; staged.push({ids: ids.slice(), v}); sel.clear(); render();
-}
-function suggest(pairs){
-const mine = V.hands[V.me];
-if (pairs){
-const pr = E.findPairs(mine, V);
-staged = pr.map(ids => ({ids, v: E.validPair(ids, V)})); stagedPairs = true;
-if (!pr.length) toast('Elinde çift yok.');
-else if (pr.length < E.PAIRS_MIN) toast(`${pr.length} çiftin var — çiftten açmak için ${E.PAIRS_MIN} gerekir.`);
-} else {
-const p = E.partition(mine, V);
-staged = p.melds.map(ids => ({ids, v: E.validateMeld(ids, V)})); stagedPairs = false;
-if (!staged.length) toast('Elinde per bulunamadı.');
-else if (p.pts < E.OPEN_MIN) toast(`En iyi dizilim ${p.pts} puan — açmaya yetmiyor.`);
-}
-const used = staged.reduce((a, s) => a + s.ids.length, 0);
-if (used >= mine.length && staged.length) staged.pop();
-sel.clear(); render();
 }
 function renderResult(){
 const r = V.result; if (!r) return;
@@ -469,7 +627,7 @@ h('div', {style:'font-size:22px;font-weight:800'}, '🏆 ' + V.seats.map((s, i) 
 }
 const modal = h('div', {class:'modal'}, h('div', {class:'box'},
 h('h2', {style:'margin:0 0 6px'}, title),
-h('div', {class:'note'}, 'El ' + V.round + '/' + V.maxRounds + '. Düşük puan iyidir. Bitiren −101, açamayan +202, açanlar elde kalanların toplamı (çiftten açan ×2). ' + (r.okeyFinish ? 'Okeyle bitti: diğerlerinin puanı ×2. ' : '') + 'İşlek taş atan +101.'),
+h('div', {class:'note'}, 'El ' + V.round + '/' + V.maxRounds + '. Düşük puan iyidir. Bitiren −101, açamayan +202, açanlar elde kalanların toplamı (çiftten açan ×2). ' + (r.okeyFinish ? 'Okeyle bitti: diğerlerinin puanı ×2. ' : '') + 'İşlek taş ya da okey atan +101.'),
 champ, tbl,
 h('div', {class:'row', style:'margin-top:12px;justify-content:center'},
 V.isHost ? h('button', {class:'pri', onclick: () => act({type:'next'})}, V.over ? 'Yeni parti' : 'Sonraki el') : h('div', {class:'note'}, 'Masa sahibinin devam etmesi bekleniyor…'))));
@@ -501,11 +659,14 @@ h('li', null, 'Göstergenin bir üstü (aynı renk) okeydir ★ — her taşın 
 h('li', null, 'Sıran gelince ortadan ya da solundakinin attığı taşı al, sonra bir taş at. Yerden aldığın taşı aynı el kullanmalısın.'),
 h('li', null, 'Per: aynı renk ardışık en az 3 taş (12-13-1 olur) ya da aynı sayı farklı renk 3–4 taş.'),
 h('li', null, 'Elini açmak için perlerin toplamı en az 101 olmalı, ya da en az 5 çift indirmelisin.'),
-h('li', null, 'Açtıktan sonra yeni per indirebilir, masadaki perlere taş işleyebilirsin (taşı seç, pere dokun).'),
+h('li', null, 'Istakada taşları sürükleyerek diz. Aralarında boşluk olan her grup per (ya da yan yana ikişerli çift) sayılır; yeşil/mavi çizgi geçerli grupları gösterir.'),
+h('li', null, 'Atmak için taşı “At” kutusuna sürükle. Ortadaki desteyi ya da soldakinin taşını ıstakaya sürükleyerek çekebilirsin.'),
+h('li', null, 'Açtıktan sonra yeni per indirebilir, masadaki perlere taş işleyebilirsin (taşı pere sürükle ya da seçip pere dokun).'),
 h('li', null, 'Son taşını atan eli bitirir. Ortadaki taşlar biterse el kimse bitirmeden kapanır.'),
 h('li', null, 'Puan: bitiren −101, açamayan +202, açanlar elindeki taşların toplamı (çiftten açan ×2).'),
 h('li', null, 'Son taş olarak okey atarak biten olursa diğerlerinin el puanı ×2 yazılır.'),
 h('li', null, 'Masadaki bir pere işlenebilecek (işlek) taşı atan +101 ceza alır.'),
+h('li', null, 'Okey atan +101 ceza alır (son taş olarak okey atıp bitirmek hariç).'),
 h('li', null, 'Göstergenin eşi (gösterge ile aynı taş) çiftten açarken herhangi bir taşla çift sayılır.'),
 h('li', null, 'Parti 7 el sürer; en düşük toplam puan kazanır.')),
 h('div', {class:'row', style:'justify-content:flex-end'}, h('button', {onclick: () => m.remove()}, 'Tamam'))));
