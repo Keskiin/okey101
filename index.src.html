@@ -668,15 +668,7 @@ h('div', {class:'actions'}, btns),
 h('div', {class:'actions'}, sortBtns),
 h('div', {class:'log'}, V.log.slice(-2).map(l => h('div', null, l))));
 }
-let islekArmed = null;
 function discard(id){
-const mine = V.hands[V.me];
-const isOkey = E.info(id, V).wild;
-if (mine.length > 1 && (isOkey || E.isIslek(V, id)) && islekArmed !== id){
-islekArmed = id;
-return toast((isOkey ? 'Bu taş okey! ' : 'Bu taş işlek! ') + 'Atarsan +' + E.PENALTY + ' ceza yazılır. Yine de atmak için tekrar at.');
-}
-islekArmed = null;
 act({type:'discard', tile: id}).then(r => { if (r && r.ok) sel.clear(); });
 }
 function showChat(){
